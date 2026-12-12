@@ -7,6 +7,7 @@ import { hasSpeech, listen, warmMic } from './speech.js';
 import { startGame, confetti } from './game.js';
 import { cleanInitials } from './board-rules.js';
 import { fetchBoard, localBoard } from './board.js';
+import { SUMMARIES, skipUnlocked, explainArt } from './explain.js';
 
 const $ = selector => document.querySelector(selector);
 const main = $('#main');
@@ -296,6 +297,48 @@ async function repeatsIntro(signal) {
   await delay(1200, intro.signal);
   signal.removeEventListener('abort', skip);
 }
+// What the rule means: picture, then the spoken words as bullets. Skip unlocks after a small scroll.
+// Keyboard or screen reader activation of the locked button scrolls to the words, so nobody is stuck.
+async function explainRule(state, rule, signal) {
+  main.dataset.state = 'explain';
+  main.innerHTML = `<section class="round-card explain-card"><div class="round-head"><span>${icon(levelIcons[0])} ${state.level}</span></div>
+  <div class="explain-top">${coach()}<div><h1>${rule.call}</h1><h2 id="response">${rule.response}!</h2></div></div>
+  <div class="explain-scroll" tabindex="0" role="region" aria-label="What it means">
+    <div class="explain-art">${explainArt(rule.n)}</div>
+    <span class="scroll-cue" aria-hidden="true">${icon('chev')}</span>
+    <ul class="explain-points">${SUMMARIES[rule.n].map(line => `<li>${line}</li>`).join('')}</ul>
+  </div>
+  <div class="explain-bar"><button id="skip" class="locked" aria-disabled="true">${icon('lock')}<span>Skip</span></button></div></section>`;
+  const region = $('.explain-scroll'), skip = $('#skip');
+  let open = false, talking = true, finish;
+  const done = new Promise(resolve => { finish = resolve; });
+  const label = () => { skip.innerHTML = `<span>${talking ? 'Skip' : 'Next'}</span>${icon('arrow')}`; };
+  function check() {
+    if (open || !skipUnlocked(region.scrollTop, region.scrollHeight, region.clientHeight)) return;
+    open = true;
+    skip.removeAttribute('aria-disabled');
+    skip.className = 'primary unlocked';
+    region.classList.add('read');
+    label();
+  }
+  region.addEventListener('scroll', check, { passive:true });
+  skip.onclick = event => {
+    if (open) return finish();
+    if (event.detail === 0) {
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      region.scrollTo({ top: $('.explain-points').offsetTop - 8, behavior: reduce ? 'auto' : 'smooth' });
+      return;
+    }
+    region.classList.remove('nudge'); void region.offsetWidth; region.classList.add('nudge');
+    $('#status').textContent = 'Scroll down first';
+  };
+  signal.addEventListener('abort', finish, { once:true });
+  check();
+  play('rule' + rule.n + '-explain').then(() => { talking = false; if (open && !signal.aborted) label(); });
+  await done;
+  signal.removeEventListener('abort', finish);
+  stopAudio();
+}
 async function runLevel(level, chosen = 1) {
   if (!levelUnlocked(LEVELS.indexOf(level), learned, cleared, unlockAll)) return;
   if (level === 'Learn' && !ruleUnlocked(chosen, learned, unlockAll)) return;
@@ -342,13 +385,9 @@ async function runLevel(level, chosen = 1) {
     }
     state = next;
     if (state.phase === 'explain') {
-      $('#pips').replaceChildren();
-      main.dataset.state = 'explain'; $('#feedback').replaceChildren(); showHint(rule);
-      $('#turn').innerHTML = '<button class="text-btn" id="skip">Skip →</button>';
-      $('#skip').onclick = stopAudio;
-      await play('rule' + n + '-explain');
+      await explainRule(state, rule, signal);
       if (signal.aborted) return;
-      $('#turn').replaceChildren(); showHint(null); main.dataset.state = 'playing';
+      roundLayout(state, rule, true); main.dataset.state = 'playing';
       await play('one-more-time');
       state = afterExplanation(state);
     } else if (state.phase !== 'done') await delay(400, signal);

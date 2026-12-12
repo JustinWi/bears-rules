@@ -27,13 +27,13 @@ Put these in `app/js/rules.js` (export `RULES = [{ n, call, response }]`).
 
 ## Files to create
 - `app/index.html`, `app/css/style.css`, `app/config.js`
-- `app/js/rules.js`, `matcher.js`, `levels.js`, `wallet.js`, `board-rules.js`, `board.js`, `audio.js`, `speech.js`, `app.js`, `game.js`, `drive.js`, `progress.js`, `defense.js`, `tutorial.js` (split further if a file passes ~500 lines)
+- `app/js/rules.js`, `matcher.js`, `levels.js`, `wallet.js`, `board-rules.js`, `board.js`, `audio.js`, `speech.js`, `app.js`, `game.js`, `drive.js`, `progress.js`, `defense.js`, `tutorial.js`, `explain.js` (split further if a file passes ~500 lines)
 - `worker/src/index.js`, `worker/src/handler.js`, `worker/schema.sql`, `worker/wrangler.toml`
-- `test/matcher.test.mjs`, `test/levels.test.mjs`, `test/board-rules.test.mjs`, `test/worker.test.mjs`, `test/wallet.test.mjs`, `test/progress.test.mjs`, `test/drive.test.mjs`, `test/game.test.mjs`
+- `test/matcher.test.mjs`, `test/levels.test.mjs`, `test/board-rules.test.mjs`, `test/worker.test.mjs`, `test/wallet.test.mjs`, `test/progress.test.mjs`, `test/drive.test.mjs`, `test/game.test.mjs`, `test/explain.test.mjs`
 - `scripts/serve.mjs`: zero-dependency static server for `app/` on `http://localhost:<PORT or 8080>`, correct content types for .html .js .css .json .mp3 .svg .png.
 - `README.md` (see the end).
 
-Pure logic modules (`rules`, `matcher`, `levels`, `progress`, `drive`, `wallet`, `board-rules`) must not touch `window`/`document` at import time so node tests can import them.
+Pure logic modules (`rules`, `matcher`, `levels`, `progress`, `drive`, `wallet`, `board-rules`, `explain`) must not touch `window`/`document` at import time so node tests can import them.
 
 ## Speech matcher (`app/js/matcher.js`), the heart of it
 Device speech-to-text is imperfect and these are kids. Accept the right answer said a bit wrong ("round it to the closest syllables"), reject wrong answers.
@@ -83,7 +83,7 @@ The checklist has nine rows with the rule number, response and play or lock icon
 1. Play `ruleN-pair` while showing the call and the response big on screen.
 2. Play `now-your-turn` with a tappable 1.2-second x3 preview. The three large practice pips show the current repeat and count (1/3 to 3/3). A correct answer fills its pip orange with a check.
 3. Round: play `ruleN-call` (call text shown, response text shown as a faded hint), then listen. Match -> big animated checkmark, `nice`, +1 football. Miss -> `try-again`, replay `ruleN-pair`, then repeat the round. Repeat rounds until 3 correct (a 3-pip progress row fills).
-4. Play `ruleN-explain` (about 10 s) with a "listening" animation (bear + sound waves) and the response big on screen. A small skip button.
+4. Play `ruleN-explain` (about 10 s) on an explain card: bear + call + response on top, then a scroll box holding a simple SVG picture of the rule (`explainArt(n)` in `app/js/explain.js`, one per rule) and, below the fold, the spoken words as 2-3 bullets (`SUMMARIES[n]`; `response + '! ' + bullets.join(' ')` must equal the manifest `ruleN-explain` text). A bouncing arrow under the picture points down. The Skip button starts locked (grey, lock icon, `aria-disabled`) and unlocks once the box is scrolled `SKIP_SCROLL` (40) px, or to the bottom if it scrolls less (`skipUnlocked`); then it reads "Skip" while the coach talks and "Next" after. Clicking it locked with a mouse/touch bounces the arrow and says "Scroll down first"; pressing it locked from the keyboard or a screen reader scrolls to the bullets (which unlocks it), so nobody is trapped. Reduced motion: no bounce, instant scroll.
 5. Play `one-more-time`, then one more round with the response hint hidden. Match -> rule learned (star, +2 bonus footballs), then offer next rule (big arrow) or home. Miss -> `try-again`, replay pair, retry this final round.
 Learned rules persist in localStorage.
 
