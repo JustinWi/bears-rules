@@ -1,11 +1,11 @@
-# Bears Rules: build spec (v1)
+# Bears Rules: build spec
 
-A phone-first web game that teaches the Walnut Acres 3rd Grade Bears flag football team their 9 call-and-response rules. Kids hear the call ("Rule number 1"), say the response ("Stop the run") into the mic, earn footballs, and spend them in a simple arcade flag football mini-game with a shared high-score board by initials.
+A phone-first web game that teaches the Walnut Acres 3rd Grade Bears flag football team their 9 call-and-response rules. Kids hear the call ("Rule number 1"), say the response ("Stop the run") into the mic, earn footballs, and spend them in a flag football mini-game under Play with a shared high-score board by initials.
 
 Players are 8-9 years old on a parent's phone or tablet. Big buttons, almost no text, show don't tell (icons, color, motion). Snappy pacing.
 
 ## Repo facts (already in place, do not change unless this spec says so)
-- `app/audio/manifest.json` + 34 mp3 clips (placeholder TTS voice). Clip ids: `rule{1..9}-call`, `rule{1..9}-pair` (call + response), `rule{1..9}-explain` (~10 s), and prompts `now-your-turn`, `your-turn`, `nice`, `try-again`, `one-more-time`, `too-slow`, `level-complete`, `touchdown`. The app reads the manifest and plays `audio/<clip.file>`; it never hard-codes file names. Do not edit or regenerate the mp3s or `scripts/gen-audio.mjs`.
+- `app/audio/manifest.json` and placeholder mp3 clips (placeholder TTS voice). Clip ids: `rule{1..9}-call`, `rule{1..9}-pair` (call + response), `rule{1..9}-explain` (~10 s), and prompts `now-your-turn`, `your-turn`, `nice`, `try-again`, `one-more-time`, `too-slow`, `level-complete`, `touchdown`, `their-ball`, `stopped`, `they-scored`. The app reads the manifest and plays `audio/<clip.file>`; it never hard-codes file names. Do not edit or regenerate the mp3s or `scripts/gen-audio.mjs`.
 - `.github/workflows/pages.yml` runs `npm test` then publishes the `app/` folder to GitHub Pages at `https://justinwi.github.io/bears-rules/`. So every URL in the app is relative (no leading `/`).
 - `package.json`: `"test": "node --test \"test/*.test.mjs\""`. No npm dependencies, no build step, no bundler, no framework. Browser code is plain ES modules loaded by `<script type="module">`. Node 22.
 - No network in your sandbox and no browser: you cannot run a browser or wrangler. Write node tests for all pure logic; say CHECK NOT RUN for any visual check.
@@ -27,13 +27,13 @@ Put these in `app/js/rules.js` (export `RULES = [{ n, call, response }]`).
 
 ## Files to create
 - `app/index.html`, `app/css/style.css`, `app/config.js`
-- `app/js/rules.js`, `matcher.js`, `levels.js`, `wallet.js`, `board-rules.js`, `board.js`, `audio.js`, `speech.js`, `app.js`, `game.js` (split further if a file passes ~500 lines)
+- `app/js/rules.js`, `matcher.js`, `levels.js`, `wallet.js`, `board-rules.js`, `board.js`, `audio.js`, `speech.js`, `app.js`, `game.js`, `drive.js`, `progress.js`, `defense.js`, `tutorial.js` (split further if a file passes ~500 lines)
 - `worker/src/index.js`, `worker/src/handler.js`, `worker/schema.sql`, `worker/wrangler.toml`
-- `test/matcher.test.mjs`, `test/levels.test.mjs`, `test/board-rules.test.mjs`, `test/worker.test.mjs`, `test/wallet.test.mjs`
+- `test/matcher.test.mjs`, `test/levels.test.mjs`, `test/board-rules.test.mjs`, `test/worker.test.mjs`, `test/wallet.test.mjs`, `test/progress.test.mjs`, `test/drive.test.mjs`, `test/game.test.mjs`
 - `scripts/serve.mjs`: zero-dependency static server for `app/` on `http://localhost:<PORT or 8080>`, correct content types for .html .js .css .json .mp3 .svg .png.
 - `README.md` (see the end).
 
-Pure logic modules (`rules`, `matcher`, `levels`, `wallet`, `board-rules`) must not touch `window`/`document` at import time so node tests can import them.
+Pure logic modules (`rules`, `matcher`, `levels`, `progress`, `drive`, `wallet`, `board-rules`) must not touch `window`/`document` at import time so node tests can import them.
 
 ## Speech matcher (`app/js/matcher.js`), the heart of it
 Device speech-to-text is imperfect and these are kids. Accept the right answer said a bit wrong ("round it to the closest syllables"), reject wrong answers.
@@ -67,7 +67,9 @@ Method (you choose the details, tests decide): strip a leading call if present (
 - Every accept phrase also: `bestRule(phrase).n` equals its rule.
 
 ## Levels (`app/js/levels.js` pure sequencing, UI in `app.js`)
-Five levels on the home screen, each a big icon button with a short label:
+Practice highlights the first unfinished level (the last level after all are done). The next row previews the next unlock. More reveals remaining levels in order. Learn opens first. Learning all nine rules opens Easy. Finishing each subsequent level at any score opens its successor (`bears.cleared`). Play and its football button fit in the first viewport on phones and on the two-column desktop dashboard.
+
+The five levels are
 1. Learn (one rule at a time)
 2. Easy: rules 1 to 9 in order
 3. Mix: all 9, random order
@@ -77,7 +79,7 @@ Five levels on the home screen, each a big icon button with a short label:
 Not in scope: a "what does it mean" level (later). Do not add a placeholder button for it.
 
 ### Learn level
-A 1-9 grid of rule buttons (a star on rules already learned; the first unlearned one is highlighted). Picking rule N runs:
+The checklist has nine rows with the rule number, response and play or lock icon. Completed rows show an orange check. The first unlearned rule is highlighted, and completed rows can be replayed. The star tally shows progress. Next rule opens the first unfinished rule. Picking rule N runs:
 1. Play `ruleN-pair` while showing the call and the response big on screen.
 2. Play `now-your-turn`.
 3. Round: play `ruleN-call` (call text shown, response text shown as a faded hint), then listen. Match -> big animated checkmark, `nice`, +1 football. Miss -> `try-again`, replay `ruleN-pair`, then repeat the round. Repeat rounds until 3 correct (a 3-pip progress row fills).
@@ -111,53 +113,47 @@ Learned rules persist in localStorage.
 
 ## Footballs (`app/js/wallet.js`)
 - localStorage key `bears.footballs` (integer >= 0). `createWallet(storage)` takes a Storage-like object (tests pass an in-memory one): `get()`, `add(n)`, `spend()` (returns false at 0).
-- The football count is always visible in a corner (football icon + number). When earned, a small football flies to the counter (a fade instead under `prefers-reduced-motion`).
+- The football count is always visible in a corner (football icon + number). When earned, a small football flies to the counter, the pill bumps, and a bubble and live announcement show the number of plays earned. Reduced motion uses fades.
 
-## Mini-game (`app/js/game.js`): arcade flag football
-Opened from the home screen ("Play", shows the football count; disabled-looking with a hint arrow to the levels at 0). One football = one play. A "drive" is a run of plays; the drive score is the sum of the play scores.
-- Field: canvas, portrait friendly, fills the screen below a small header. Green field with yard lines, end zone at the top. Each play starts 40 yards from the end zone, at the center.
-- Play call: three big cards with simple diagram icons: Run (hand-off, you steer the runner), Quick Pass (short receiver), Deep Pass (long receiver, more open space but a longer throw). No text beyond one word each.
-- Play: your team = bears (brown/navy with orange flags); defense = 4 generic "Rivals" in red/gray. Original shapes only (circles with ears, flags at the hips).
-  - Run: the runner follows your finger (pointer down + drag: the runner moves toward the finger at a fixed max speed). Arrow keys / WASD also work on desktop.
-  - Pass: the QB holds the ball; 2 receivers run their routes; tap a receiver to throw. The ball flies in an arc for a time based on distance; if a defender is within ~1 yard of the receiver when it lands -> incomplete (0 points); else caught, and you steer the receiver. Not throwing within 4 s = sack (0 points).
-  - Defenders chase the ball carrier with simple steering, slightly slower than the carrier at the start of a drive, getting a bit faster every play of the drive. A defender touching the carrier pulls a flag: play over (flag-pull animation).
-  - Out of bounds ends the play with a toast showing rule 7 "Always stay in!" (tie-in to the rules).
-  - Touchdown: play `touchdown` clip, confetti (none under reduced motion).
-- Play score = yards gained past the start line (0..40, never negative) + 30 for a touchdown. So the maximum is 70 per play: export `MAX_POINTS_PER_PLAY = 70` from `board-rules.js` and use it in the game.
-- After each play: points pop up, drive total shown. "Next play" (spends another football) or "End drive". At 0 footballs the drive ends.
-- Drive end: show the drive score and personal best (localStorage). First time ever, ask for initials: 2-3 big letter boxes with an on-screen A-Z picker or the phone keyboard, uppercase only; saved in localStorage and editable from the board screen. Then submit `{ initials, score, plays }` to the board.
-- Runs at 60 fps on a mid phone: one requestAnimationFrame loop, delta-time movement, no allocations in the hot loop where easy. Pause when the tab is hidden.
+## Mini-game under Play
+
+- Spend one football for each offensive snap. Drag or use arrows/WASD to run. Quick and Deep send two receivers upfield. Tap a receiver or press 1 or 2 within four game seconds to throw. On a run the receivers jog four yards and hold.
+- Start 40 yards from goal. The yellow line and tag mark the snap and remaining yards. A down or sideline advances the next spot by the gain. Incompletes and sacks keep the spot. Only a touchdown scores, worth seven points with confetti and the `touchdown` clip.
+- Next after a touchdown always starts free defense at the 40. The rival weaves and jukes. Drag or steer the bear into contact, then tap a visible yellow flag or press 1 (left) or 2 (right). Two misses or 2.5 seconds in a grab give the rival a burst and briefly stun the bear. Pulling a flag or forcing him out keeps the score. A rival touchdown subtracts seven, with a floor of zero. Both results return the offense to the 40.
+- Defense cues use `their-ball` at the snap, `stopped` for a stop and `they-scored` for a rival touchdown. Play continues if the recordings are missing.
+- A ghost hand demonstrates steering, throwing, chasing and grabbing. First-time run and defense wait for input. First-time pass runs at 0.35 speed until the throw. Each completed gesture is saved under `bears.tip.<action>`. Reduced motion uses a static hand.
+- Next play spends one football. End drive or the game’s header Back saves a played drive with initials and a personal best. Only offensive snaps count toward the 50-play limit. The game exposes `data-phase` on `section.game` and pauses its animation loop when the tab is hidden.
 
 ## Leaderboard
 ### Shared rules (`app/js/board-rules.js`, imported by the browser and by the worker)
 - `cleanInitials(s)`: uppercase, letters only; valid when `/^[A-Z]{2,3}$/` and not in `BLOCKED`; returns the cleaned string or null.
 - `BLOCKED`: a short list of bad 3-letter combos (e.g. ASS, FUK, FUC, FCK, FUX, SEX, KKK, NIG, FAG, CUM, TIT, DIK, DIC, COK, PUS, POO, PEE, WTF, STD, GAY, JEW, NAZ, HOE, SUK, SUC, VAG, XXX, KYS, DIE) plus 2-letter: "FU", "BS". Checked after cleaning.
-- `validSubmission({ initials, score, plays })`: initials valid; `plays` integer 1..`MAX_PLAYS_PER_DRIVE` (50); `score` integer 0..`plays * MAX_POINTS_PER_PLAY`. Returns `{ ok, error }`.
+- `validSubmission({ initials, score, plays, v })`: requires `v === SCORE_VERSION` (2), otherwise returns “Update the game.” The point limit per play is seven. Initials valid; `plays` integer 1..`MAX_PLAYS_PER_DRIVE` (50); `score` integer 0..`plays * MAX_POINTS_PER_PLAY`. Returns `{ ok, error }`.
 
 ### Worker (`worker/`), deployed by the maintainer, not by you
-Cloudflare Worker + D1. `worker/src/handler.js` exports `async function handle(request, env, store, now = Date.now())` where `store` is an interface so tests can use an in-memory store; `worker/src/index.js` builds a D1-backed store from `env.DB` and calls `handle`. Store interface: `countHits(ipHash, sinceMs)`, `addHit(ipHash, ms)`, `pruneHits(beforeMs)`, `addScore(initials, score, plays, ms)`, `top(limit)` (best score per initials, desc, ties by earlier time), `total()` (sum of all scores).
+Cloudflare Worker + D1. `worker/src/handler.js` exports `async function handle(request, env, store, now = Date.now())` where `store` is an interface so tests can use an in-memory store; `worker/src/index.js` builds a D1-backed store from `env.DB` and calls `handle`. Store interface: `countHits(ipHash, sinceMs)`, `addHit(ipHash, ms)`, `pruneHits(beforeMs)`, `addScore(initials, score, plays, ms)`, `top(limit, since)` (best score per initials, descending, ties by earlier time), `total(since)` (sum of qualifying scores). Both include rows from `ts >= SEASON_START_MS` (1797051000000). The cutoff applies before ranking.
 - `GET /board` -> `{ top: [{ initials, score }] (10), total }`.
-- `POST /score` JSON `{ initials, score, plays }` -> order: method/path check, CORS origin check, per-IP rate limit, body size <= 1 KB and JSON parse, `validSubmission`. Then save and return the same shape as GET /board. Errors: 400 `{ error }`, 403 bad origin, 413 too large, 429 rate limited.
+- `POST /score` JSON `{ initials, score, plays, v: 2 }` -> order: method/path check, CORS origin check, per-IP rate limit, body size <= 1 KB and JSON parse, `validSubmission`. Then save and return the same shape as GET /board. Errors: 400 `{ error }`, 403 bad origin, 413 too large, 429 rate limited.
 - Rate limit: IP from `CF-Connecting-IP`; store only `sha256(IP_SALT + ip)` hex first 16 chars (`env.IP_SALT`, default "bears"); at most 6 POSTs per IP per 10 minutes. Prune hits older than 1 day on each POST.
 - CORS: allow origins `https://justinwi.github.io`, `http://localhost:<any port>`, `http://127.0.0.1:<any port>`; handle `OPTIONS` preflight; `Access-Control-Allow-Methods: GET, POST, OPTIONS`; `Access-Control-Allow-Headers: Content-Type`. GET is allowed from any origin (read-only, public); POST only from the allowed list (403 otherwise). No cookies.
 - `worker/schema.sql`: tables `scores(id INTEGER PRIMARY KEY, initials TEXT NOT NULL, score INTEGER NOT NULL, plays INTEGER NOT NULL, ts INTEGER NOT NULL)` and `hits(ip TEXT NOT NULL, ts INTEGER NOT NULL)` with indexes on `scores(score)`, `hits(ip, ts)`.
 - `worker/wrangler.toml`: `name = "bears-rules-board"`, `main = "src/index.js"`, `compatibility_date = "2026-11-01"`, one `[[d1_databases]]` with `binding = "DB"`, `database_name = "bears-rules"`, `database_id = "REPLACE_WITH_D1_ID"`. The worker imports `../../app/js/board-rules.js` (wrangler bundles relative imports).
-- `test/worker.test.mjs` with an in-memory store: valid POST saves and returns board; bad initials 400; blocked initials 400; score over plays*70 400; non-integer 400; 7th POST from one IP in 10 min 429 while another IP still works; 11 minutes later allowed again; POST from `https://evil.example` 403; OPTIONS preflight headers; GET /board top is best-per-initials sorted desc, limited to 10, and total is the sum; body over 1 KB 413.
+- `test/worker.test.mjs` with an in-memory store: valid POST saves and returns board; bad initials 400; blocked initials 400; score over plays*7 400; non-integer 400; 7th POST from one IP in 10 min 429 while another IP still works; 11 minutes later allowed again; POST from `https://evil.example` 403; OPTIONS preflight headers; GET /board top is best-per-initials sorted desc, limited to 10, and total is the sum; body over 1 KB 413.
 
 ### Client (`app/js/board.js`, `app/config.js`)
-- `app/config.js`: `export const BOARD_URL = '';` (the maintainer fills in the worker URL after deploy).
+- `BOARD_URL` in `app/config.js` points to the deployed Worker. An empty URL selects the local board.
 - Board screen: team total big at top (a football + "Team points"), then the top 10 (rank, initials, score) with the kid's own initials highlighted, then the kid's personal best.
-- If `BOARD_URL` is empty or a request fails: keep a local-only board in localStorage (same shape), show it, and show a small offline cloud icon. Never block the game on the board.
-- Stores nothing but initials, scores, footballs, learned rules, settings in localStorage. No cookies, no names, no analytics.
+- If `BOARD_URL` is empty or a request fails: keep a local-only board in `bears.board.v2` (same shape) and a personal best in `bears.best.v2`, show it, and show a small offline cloud icon. Never block the game on the board.
+- Stores nothing but initials, scores, footballs, practice and tutorial progress, settings in localStorage. No cookies, no names, no analytics.
 
 ## Look and feel
-- Phone and tablet first (390x844 portrait up to 1280x720 landscape). Big touch targets (>= 64 px), at most 3-4 words on any button, mostly icons.
+- Phone and tablet first (390x844 portrait up to 1280x720 landscape). Big touch targets (64 px for play calls, at least 56 px for rule rows and 48 px for Back), at most 3-4 words on any button, mostly icons.
 - Bears theme with original art only (inline SVG or CSS): a friendly cartoon bear mascot head; navy (#13294b-ish), orange (#f26a21-ish), bear brown, field green. No NFL or Madden names, logos, fonts or likeness; no team "C" logo.
 - Title on home: "Bears Rules" with the mascot; small subtitle "Walnut Acres 3rd Grade Bears".
 - Motion: checkmark pop, listening pulse, football fly, confetti. Under `prefers-reduced-motion: reduce`, replace motion with simple fades/static states.
-- Screens: home (levels, Play, Board, mic/tap toggle, football count), learn grid, round screen, level end, mini-game, board, initials entry. A home button on every screen.
+- Screens: home (levels, Play, Board, mic/tap toggle, football count), Learn checklist, round screen, level end, mini-game, board, initials entry. Back returns to the checklist from a Learn round or Learn summary, ends a drive in the game, and returns home elsewhere.
 - Accessible names on icon buttons (`aria-label`), visible focus rings, readable contrast.
-- Test hooks: the round screen exposes `data-state` on `<main>` (`playing`, `listening`, `tap`, `correct`, `miss`, `explain`, `done`) so automated screenshots can wait for states. URL parameter `?mode=tap` forces tap mode (for testing on a desktop without a mic).
+- Test hooks: the round screen exposes `data-state` on `<main>` (`playing`, `listening`, `tap`, `correct`, `miss`, `explain`, `done`) so automated screenshots can wait for states. `?unlock=all` opens every rule and level while preserving real progress. URL parameter `?mode=tap` forces tap mode (for testing on a desktop without a mic).
 
 ## README.md
 What it is, how to play, run locally (`npm run serve`), tests (`npm test`), deploy (Pages on push to main; worker: `cd worker && npx wrangler d1 execute bears-rules --remote --file schema.sql && npx wrangler deploy`, then set `BOARD_URL` in `app/config.js`), and a section "Swapping in real recordings": every clip is a named file in `app/audio/` listed in `app/audio/manifest.json`; record the same words, save with the same file name (or point `file` at the new name, e.g. `.m4a`), commit; the explainers are ~10 s, calls should be short and crisp with no silence before or after; regenerate placeholders with `node scripts/gen-audio.mjs --env-file <.env with OPENAI_API_KEY> [--force] [--only id]`. Also list the clip ids and their words (from the manifest). Say the "what does it mean" level is planned for later.

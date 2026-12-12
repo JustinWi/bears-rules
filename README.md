@@ -1,13 +1,15 @@
 # Bears Rules
 
-A phone-first flag football game for the Walnut Acres 3rd Grade Bears. Listen to the coach, answer the team's nine rules, and earn footballs for arcade plays.
+A phone-first flag football game for the Walnut Acres 3rd Grade Bears. Listen to the coach, answer the team's nine rules, and earn footballs for flag football.
 
 ## How to play
 
-- **Learn** lets you pick a rule. Hear the call and response, get it right three times, listen to the coach's explanation, then answer once without the hint. Each correct answer earns one football. The final answer also earns a star and two bonus footballs.
+- **Practice** highlights your current level and shows the next unlock. **More** opens the rest. Finish each level to open the next one. For testing, `?unlock=all` opens every level and rule.
+- **Learn** is an ordered checklist. Play the first unfinished rule or replay a checked one. Hear the call and response, get it right three times, listen to the coach's explanation, then answer once without the hint. Each correct answer earns one football. The final answer also earns a star and two bonus footballs.
 - **Easy** calls the nine rules in order. **Mix** shuffles them. **Speed** and **Speed Mix** start the clock when the coach finishes the call. Get all nine on the first try for three bonus footballs.
 - **Mic mode** listens for your answer. Tap the mic to restart it, or choose **Use tap** for three response buttons. The clubhouse toggle saves your preferred mode. An unavailable microphone switches the current session to tap. Open `?mode=tap` to force tap controls.
-- **Play** spends one football per play. Choose Run, Quick, or Deep. Drag to steer a runner, or use the arrow keys or WASD. On a pass, tap a receiver or press 1 or 2 within four seconds, then run after the catch. Every yard gained scores a point. A touchdown adds 30 to the 40 yards.
+- **Play** spends one football per offensive snap. Choose Run, Quick, or Deep. Drag or use arrows/WASD to steer. Tap a receiver or press 1 or 2 to throw. The yellow line marks the snap, with yards remaining on its tag. Gains move the ball forward, and a touchdown scores seven.
+- After a touchdown, **Next** starts free defense. Catch the rival, then tap a visible yellow flag or press 1 (left) or 2 (right). Two misses or a slow grab let him break free. A rival touchdown costs seven points, down to zero. The ghost hand demonstrates each action until you complete it.
 - **End drive** saves your score. The first drive asks for two or three initials. **Board** shows the team's total and the best drive for each of the top ten initials. Use **Edit initials** to change yours.
 
 The “what does it mean” level is planned for later.
@@ -40,7 +42,7 @@ The shared board is live at <https://bears-rules-board.customerdevlabs.workers.d
 cd worker && npx wrangler d1 execute bears-rules --remote --file schema.sql && npx wrangler deploy
 ```
 
-Set `BOARD_URL` in `app/config.js` to the deployed worker URL and push the change. With an empty URL or a failed request, the device keeps its own board and displays a crossed-cloud icon. Every completed, named drive contributes to the local total. The shared board accepts up to six score attempts per IP per ten minutes and stores a salted, truncated IP hash for rate limiting. The client stores initials, scores, settings, learned rules, and footballs in local storage.
+Set `BOARD_URL` in `app/config.js` to the deployed worker URL and push the change. With an empty URL or a failed request, the device keeps its own board and displays a crossed-cloud icon. Every completed, named drive contributes to the local total. Season two counts drives from timestamp `1797051000000` onward. The client submits version 2 and keeps its board and personal best under new storage keys. The shared board accepts up to six score attempts per IP per ten minutes and stores a salted, truncated IP hash for rate limiting. The client stores initials, scores, settings, practice and tutorial progress, and footballs in local storage.
 
 ## Swapping in real recordings
 
@@ -89,3 +91,6 @@ node scripts/gen-audio.mjs --env-file <.env with OPENAI_API_KEY> [--force] [--on
 | `too-slow` | Too slow! Faster next time! |
 | `level-complete` | Level complete! Great job, Bears! |
 | `touchdown` | Touchdown! |
+| `their-ball` | Their ball! Go get that flag! |
+| `stopped` | Great stop! |
+| `they-scored` | Oh no, they scored! Let's get it back! |

@@ -13,14 +13,14 @@ export function d1Store(db) {
     pruneHits: before => query('DELETE FROM hits WHERE ts < ?', before).run(),
     addScore: (initials, score, plays, ms) => query(
       'INSERT INTO scores(initials, score, plays, ts) VALUES (?, ?, ?, ?)', initials, score, plays, ms).run(),
-    async top(limit) {
+    async top(limit, since) {
       const { results } = await query(`SELECT initials, score FROM (
         SELECT initials, score, ts, id, ROW_NUMBER() OVER
-          (PARTITION BY initials ORDER BY score DESC, ts, id) AS position FROM scores
-        ) WHERE position = 1 ORDER BY score DESC, ts, id LIMIT ?`, limit).all();
+          (PARTITION BY initials ORDER BY score DESC, ts, id) AS position FROM scores WHERE ts >= ?
+        ) WHERE position = 1 ORDER BY score DESC, ts, id LIMIT ?`, since, limit).all();
       return results;
     },
-    total: () => db.prepare('SELECT COALESCE(SUM(score), 0) AS total FROM scores').first('total'),
+    total: since => query('SELECT COALESCE(SUM(score), 0) AS total FROM scores WHERE ts >= ?', since).first('total'),
   };
 }
 

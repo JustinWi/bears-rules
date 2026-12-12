@@ -39,6 +39,9 @@
     "one-more-time": { "file": "one-more-time.mp3", "text": "One more time!" },
     "too-slow": { "file": "too-slow.mp3", "text": "Too slow! Faster next time!" },
     "level-complete": { "file": "level-complete.mp3", "text": "Level complete! Great job, Bears!" },
+    "their-ball": { "file": "their-ball.mp3", "text": "Their ball! Go get that flag!" },
+    "stopped": { "file": "stopped.mp3", "text": "Great stop!" },
+    "they-scored": { "file": "they-scored.mp3", "text": "Oh no, they scored! Let's get it back!" },
     "touchdown": { "file": "touchdown.mp3", "text": "Touchdown!" }
   }
 }

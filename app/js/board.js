@@ -1,8 +1,8 @@
 import { BOARD_URL } from '../config.js';
-import { cleanInitials } from './board-rules.js';
+import { cleanInitials, SCORE_VERSION } from './board-rules.js';
 
 const empty = () => ({ top: [], total: 0 });
-const key = 'bears.board';
+const key = 'bears.board.v2';
 
 function isBoard(board) {
   return Number.isSafeInteger(board?.total) && board.total >= 0 && Array.isArray(board.top) &&
@@ -42,7 +42,7 @@ export async function fetchBoard(storage, submission, boardUrl = BOARD_URL) {
       const response = await fetch(url, {
         method: submission ? 'POST' : 'GET', credentials: 'omit', signal: controller.signal,
         headers: submission ? { 'Content-Type': 'application/json' } : {},
-        body: submission && JSON.stringify(submission),
+        body: submission && JSON.stringify({ ...submission, v: SCORE_VERSION }),
       });
       if (!response.ok) throw new Error('Board unavailable');
       const board = await response.json();

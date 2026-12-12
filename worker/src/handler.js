@@ -1,5 +1,6 @@
 import { cleanInitials, validSubmission } from '../../app/js/board-rules.js';
 
+export const SEASON_START_MS = 1797051000000;
 export const WINDOW_MS = 600_000;
 export const LIMIT = 6;
 const MAX_BYTES = 1024;
@@ -65,6 +66,6 @@ export async function handle(request, env, store, now = Date.now()) {
     if (!check.ok) return error(400, check.error);
     await store.addScore(cleanInitials(body.initials), body.score, body.plays, now);
   }
-  const [top, total] = await Promise.all([store.top(10), store.total()]);
+  const [top, total] = await Promise.all([store.top(10, SEASON_START_MS), store.total(SEASON_START_MS)]);
   return reply({ top, total });
 }

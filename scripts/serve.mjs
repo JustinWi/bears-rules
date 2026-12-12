@@ -1,7 +1,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../app/', import.meta.url));
@@ -16,6 +16,17 @@ const server = http.createServer(async (req, res) => {
     const file = path.resolve(root, '.' + (pathname.endsWith('/') ? pathname + 'index.html' : pathname));
     const relative = path.relative(root, file);
     if (relative.startsWith('..') || path.isAbsolute(relative)) return res.writeHead(403).end();
+    // Only advertise playable clips while recordings are being added locally.
+    if (file === path.join(root, 'audio', 'manifest.json')) {
+      const manifest = JSON.parse(await readFile(file, 'utf8'));
+      const files = new Set(await readdir(path.dirname(file)));
+      for (const [id, clip] of Object.entries(manifest.clips)) {
+        if (!files.has(clip.file)) delete manifest.clips[id];
+      }
+      const json = JSON.stringify(manifest);
+      res.writeHead(200, { 'Content-Type': types['.json'], 'Content-Length': Buffer.byteLength(json) });
+      return res.end(req.method === 'HEAD' ? undefined : json);
+    }
     const info = await stat(file);
     if (!info.isFile()) return res.writeHead(404).end();
     const headers = { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Content-Length': info.size };

@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { playPoints } from '../app/js/game.js';
 import { startLevel, answer, afterExplanation, inTime, orderFor, SPEED_MS, SPEECH_LAG_MS, TAP_SPEED_MS } from '../app/js/levels.js';
 
 test('each level visits each rule exactly once and mixed levels shuffle', () => {
@@ -67,11 +66,4 @@ test('speed boundaries include the last millisecond', () => {
     }
   }
   assert.ok(inTime('Easy', 'speech', 100, 20000));
-});
-
-test('field scoring measures whole yards from the start and caps touchdowns at 70', () => {
-  for (const [y, yards] of [[54,0], [46,0], [44.5,1], [35,11], [6,40], [4,40]]) {
-    assert.equal(playPoints(y, false), yards);
-  }
-  assert.equal(playPoints(6, true), 70);
 });

@@ -1,5 +1,6 @@
 import { RULES } from './rules.js';
 import { LEVELS, startLevel, answer, afterExplanation, isSpeed, inTime, shuffle, SPEED_MS, TAP_SPEED_MS } from './levels.js';
+import { firstUnlearned, ruleUnlocked, levelDone, levelUnlocked, currentLevel } from './progress.js';
 import { createWallet } from './wallet.js';
 import { audioReady, play, stopAudio } from './audio.js';
 import { hasSpeech, listen } from './speech.js';
@@ -21,10 +22,11 @@ const storage = {
   },
 };
 const wallet = createWallet(storage);
-function learnedRules() {
-  try { return new Set(JSON.parse(storage.getItem('bears.learned') || '[]')); } catch { return new Set(); }
+function savedSet(key) {
+  try { return new Set(JSON.parse(storage.getItem(key) || '[]')); } catch { return new Set(); }
 }
-const learned = learnedRules();
+const learned = savedSet('bears.learned'), cleared = savedSet('bears.cleared');
+const unlockAll = new URLSearchParams(location.search).get('unlock') === 'all';
 const forceTap = new URLSearchParams(location.search).get('mode') === 'tap';
 let preferred = storage.getItem('bears.mode') || (hasSpeech ? 'mic' : 'tap');
 let micFailed = false, scene = new AbortController();
@@ -39,11 +41,14 @@ function refresh() {
   $('#money').textContent = wallet.get();
   $('#balance').setAttribute('aria-label', wallet.get() + ' footballs');
 }
-function switchView(name) {
+function switchView(name, back = home) {
   scene.abort(); stopAudio(); scene = new AbortController();
   document.body.dataset.screen = name;
   main.dataset.state = name === 'round' ? 'playing' : 'done';
   main.className = name;
+  $('#back').hidden = name === 'home';
+  $('#back').onclick = back;
+  $('#home').hidden = name !== 'home';
   $('#mode').hidden = name !== 'home';
   $('#status').textContent = '';
   window.scrollTo(0,0);
@@ -58,9 +63,21 @@ function delay(ms, signal) {
     else signal.addEventListener('abort', finish, { once:true });
   });
 }
+let awardTimer;
 function award(n) {
   if (!n) return;
   wallet.add(n); refresh();
+  const balance = $('#balance'), bubble = $('#award-bubble');
+  const message = '+' + n + (n === 1 ? ' play' : ' plays');
+  $('#status').textContent = message;
+  balance.classList.remove('bump');
+  bubble.hidden = true;
+  void balance.offsetWidth;
+  balance.classList.add('bump');
+  bubble.innerHTML = art('football','small-ball') + message;
+  bubble.hidden = false;
+  clearTimeout(awardTimer);
+  awardTimer = setTimeout(() => { bubble.hidden = true; balance.classList.remove('bump'); }, 1600);
   const fly = document.createElement('div');
   fly.className = 'football-fly';
   fly.innerHTML = art('football','small-ball') + '+' + n;
@@ -80,6 +97,14 @@ const markings = `<svg class="markings" viewBox="0 0 460 220" preserveAspectRati
  <circle cx="74" cy="166" r="7"/><circle cx="276" cy="36" r="7"/><circle cx="371" cy="122" r="7"/>
  </g></svg>`;
 
+function levelButton(i, current) {
+  const open = levelUnlocked(i, learned, cleared, unlockAll);
+  const marker = !open ? 'lock' : i === current ? 'play' : levelDone(i, learned, cleared) ? 'check' : 'play';
+  return `<button class="level level-${i} ${i === current ? 'current-level' : ''}" data-level="${i}" ${open ? '' : 'disabled'}>
+    <span class="level-icon">${icon(levelIcons[i])}</span><span class="level-text"><strong>${LEVELS[i]}</strong>
+    <small>${descriptions[i]}</small></span>${icon(marker)}</button>`;
+}
+
 function home() {
   switchView('home'); refresh();
   const toggle = $('#mode');
@@ -88,19 +113,27 @@ function home() {
   toggle.disabled = forceTap || !hasSpeech || micFailed;
   toggle.setAttribute('aria-label', current === 'mic' ? 'Mic mode. Switch to tap' : 'Tap mode. Switch to microphone');
   toggle.onclick = () => { preferred = current === 'mic' ? 'tap' : 'mic'; storage.setItem('bears.mode', preferred); home(); };
+  const active = currentLevel(learned, cleared);
+  const others = LEVELS.map((_, i) => i).filter(i => i !== active && i !== active + 1);
   main.innerHTML = `<section class="hero">
     <div class="hero-copy"><h1>BEARS <em>RULES</em></h1><p>Walnut Acres 3rd Grade Bears</p></div>
     <div class="hero-art">${markings}<div class="hero-disc"></div>${art('bear','mascot')}</div></section>
     <div class="dashboard"><section class="practice"><div class="section-head"><h2>Practice</h2><span class="rule-tally">${icon('star')} ${learned.size}/9 learned</span></div>
-    <div class="levels">${LEVELS.map((name,i) => `<button class="level level-${i}" data-level="${i}">
-      <span class="level-icon">${icon(levelIcons[i])}</span><span class="level-text"><strong>${name}</strong><small>${descriptions[i]}</small></span>${arrow}</button>`).join('')}</div></section>
-    <section class="arcade"><div class="section-head"><h2>Arcade</h2></div><div class="arcade-card">
+    <div class="levels">${levelButton(active, active)}${active + 1 < LEVELS.length ? levelButton(active + 1, active) : ''}</div>
+    <button id="more" class="more" aria-controls="other-levels" aria-expanded="false">${arrow} More</button>
+    <div id="other-levels" class="levels" hidden>${others.map(i => levelButton(i, active)).join('')}</div></section>
+    <section class="arcade"><div class="section-head"><h2>Play</h2></div><div class="arcade-card">
     <div class="field-art" aria-hidden="true"><div class="yard yard-l">10</div><div class="yard yard-r">20</div>${markings}<div class="speed-lines"></div>${art('football','feature-ball')}</div>
-    <div class="arcade-copy"><h3>Flag football</h3><p>One football per play</p><button id="play" class="play-btn ${wallet.get() ? '' : 'empty'}" aria-label="${wallet.get() ? 'Play flag football' : 'Earn a football in practice'}">
+    <div class="arcade-copy"><h3>Flag football</h3><p>One per snap</p><button id="play" class="play-btn ${wallet.get() ? '' : 'empty'}" aria-label="${wallet.get() ? 'Play flag football' : 'Earn a football in practice'}">
     <span>▶ &nbsp;Play</span><span>${art('football','small-ball')} ${wallet.get()}</span></button>
     ${wallet.get() ? '' : '<small class="earn-hint"><b>↖</b> Earn footballs in practice</small>'}</div></div>
     <button id="board" class="board-link"><span class="cup-box">${icon('cup')}</span><strong>Board</strong>${arrow}</button></section></div>`;
-  main.querySelectorAll('[data-level]').forEach(button => {
+  $('#more').onclick = () => {
+    const list = $('#other-levels');
+    list.hidden = !list.hidden;
+    $('#more').setAttribute('aria-expanded', String(!list.hidden));
+  };
+  main.querySelectorAll('[data-level]:enabled').forEach(button => {
     const i = Number(button.dataset.level);
     button.onclick = () => i ? runLevel(LEVELS[i]) : grid();
   });
@@ -110,11 +143,17 @@ function home() {
 
 function grid() {
   switchView('grid');
-  const first = RULES.find(r => !learned.has(r.n))?.n;
+  const first = firstUnlearned(learned);
   main.innerHTML = `<section class="sheet"><div class="section-head"><h1>Learn the rules</h1><span class="rule-tally">${icon('star')} ${learned.size}/9</span></div>
-  <div class="rule-grid">${RULES.map(({n}) => `<button data-rule="${n}" aria-label="Rule ${n}${learned.has(n) ? ', learned' : ''}" class="${n === first ? 'next-rule' : ''}">
-  <small>RULE</small><b>${n}</b>${learned.has(n) ? icon('star') : n === first ? icon('arrow') : ''}</button>`).join('')}</div></section>`;
-  main.querySelectorAll('[data-rule]').forEach(b => { b.onclick = () => runLevel('Learn', Number(b.dataset.rule)); });
+  <ol class="rule-list">${RULES.map(({n, response}) => {
+    const open = ruleUnlocked(n, learned, unlockAll), done = learned.has(n);
+    return `<li><button data-rule="${n}" class="${n === first ? 'next-rule' : ''}" ${open ? '' : 'disabled'}
+      aria-label="${open ? 'Play' : 'Locked'} rule ${n}" aria-describedby="rule-response-${n}">
+      <span class="check-ring ${done ? 'checked' : ''}">${done ? icon('check') : ''}</span>
+      <span class="rule-copy"><strong>Rule ${n}</strong><small id="rule-response-${n}">${response}</small></span>
+      <span class="rule-action">${icon(open ? 'play' : 'lock')}</span></button></li>`;
+  }).join('')}</ol></section>`;
+  main.querySelectorAll('[data-rule]:enabled').forEach(b => { b.onclick = () => runLevel('Learn', Number(b.dataset.rule)); });
 }
 function dots(state) {
   const learn = state.level === 'Learn';
@@ -210,7 +249,9 @@ async function attempt(state, rule, signal) {
   return fallback(clipEnd);
 }
 async function runLevel(level, chosen = 1) {
-  const signal = switchView('round');
+  if (!levelUnlocked(LEVELS.indexOf(level), learned, cleared, unlockAll)) return;
+  if (level === 'Learn' && !ruleUnlocked(chosen, learned, unlockAll)) return;
+  const signal = switchView('round', level === 'Learn' ? grid : home);
   let state = startLevel(level, chosen);
   if (level === 'Learn') {
     const rule = RULES[chosen-1];
@@ -259,17 +300,18 @@ async function runLevel(level, chosen = 1) {
 }
 
 function finishLevel(state, chosen) {
-  const signal = switchView('summary');
   const learn = state.level === 'Learn';
+  const signal = switchView('summary', learn ? grid : home);
+  if (!learn) { cleared.add(state.level); storage.setItem('bears.cleared', JSON.stringify([...cleared])); }
   const right = state.results.filter(Boolean).length;
-  const next = RULES.find(r => r.n > chosen && !learned.has(r.n)) || RULES.find(r => !learned.has(r.n)) || RULES[chosen];
+  const next = firstUnlearned(learned);
   main.innerHTML = `<section class="sheet celebration">${coach()}<h1>${learn ? 'Rule ' + chosen + ' learned!' : 'Level complete!'}</h1>
   <div class="stars" aria-label="${learn ? 1 : right} stars">${Array.from({length:learn ? 1 : 9},(_,i) => icon('star',learn || i < right ? 'filled' : '')).join('')}</div>
   <div class="earn-total">${art('football','small-ball')} +<strong id="count">0</strong></div>
   <div class="actions">${learn ? (next ? '<button class="primary" id="next">Next rule →</button>' : '') : '<button class="primary" id="again">Play again</button><button id="go-play">Go play</button>'}
   <button id="go-home">Home</button></div></section>`;
   $('#go-home').onclick = home;
-  if ($('#next')) $('#next').onclick = () => runLevel('Learn', next.n);
+  if ($('#next')) $('#next').onclick = () => runLevel('Learn', next);
   if ($('#again')) $('#again').onclick = () => runLevel(state.level);
   if ($('#go-play')) { $('#go-play').disabled = !wallet.get(); $('#go-play').onclick = game; }
   if (!learn) play('level-complete');
@@ -279,11 +321,11 @@ function finishLevel(state, chosen) {
 }
 
 function game() {
-  const signal = switchView('game-screen');
-  startGame({ main, wallet, refresh, signal, audio:play, onEnd: drive => {
+  const signal = switchView('game-screen', () => $('#end-drive').click());
+  startGame({ main, wallet, storage, refresh, signal, audio:play, onEnd: drive => {
     if (!drive.plays) return home();
-    const best = Math.max(Number(storage.getItem('bears.best')) || 0, drive.score);
-    storage.setItem('bears.best', best);
+    const best = Math.max(Number(storage.getItem('bears.best.v2')) || 0, drive.score);
+    storage.setItem('bears.best.v2', best);
     const initials = cleanInitials(storage.getItem('bears.initials'));
     if (initials) driveDone(drive, initials);
     else enterInitials(drive);
@@ -293,7 +335,7 @@ function enterInitials(drive) {
   switchView('initials');
   const existing = cleanInitials(storage.getItem('bears.initials')) || '';
   main.innerHTML = `<section class="sheet centered">${icon('cup','large-icon')}
-  ${drive ? '<p class="drive-line">Drive score <b>' + drive.score + '</b> · Best <b>' + storage.getItem('bears.best') + '</b></p>' : ''}
+  ${drive ? '<p class="drive-line">Drive score <b>' + drive.score + '</b> · Best <b>' + storage.getItem('bears.best.v2') + '</b></p>' : ''}
   <h1>Your initials</h1><form><label for="letters">Pick 2–3 letters</label>
   <input id="letters" aria-describedby="initial-error" class="letter-boxes" maxlength="3" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${existing}">
   <p id="initial-error" role="status"></p><button class="primary">Save initials</button></form></section>`;
@@ -311,7 +353,7 @@ function driveDone(drive, initials) {
   const signal = switchView('summary');
   const submitted = fetchBoard(storage, { initials, score:drive.score, plays:drive.plays });
   main.innerHTML = `<section class="sheet centered">${icon('cup','large-icon')}<h1>Drive complete</h1>
-    <strong class="giant">${drive.score}</strong><p>Personal best · ${storage.getItem('bears.best')}</p>
+    <strong class="giant">${drive.score}</strong><p>Personal best · ${storage.getItem('bears.best.v2')}</p>
     <div class="actions"><button class="primary" id="see-board">Board →</button><button id="drive-home">Home</button></div></section>`;
   $('#drive-home').onclick = home;
   $('#see-board').onclick = () => board(submitted);
@@ -323,7 +365,7 @@ async function board(pending) {
   const initials = cleanInitials(storage.getItem('bears.initials'));
   main.innerHTML = `<section class="sheet board-sheet"><div class="section-head"><h1>Board</h1><span id="offline"></span></div>
   <div class="team-total">${art('football','small-ball')}<span>Team points<strong id="team"></strong></span></div><ol id="ranking"></ol>
-  <div class="personal"><strong>Personal best · ${Number(storage.getItem('bears.best')) || 0}</strong><button class="text-btn" id="edit">Edit initials</button></div></section>`;
+  <div class="personal"><strong>Personal best · ${Number(storage.getItem('bears.best.v2')) || 0}</strong><button class="text-btn" id="edit">Edit initials</button></div></section>`;
   $('#edit').onclick = () => enterInitials(null);
   function render(data) {
     $('#team').textContent = data.total;
