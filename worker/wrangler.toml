@@ -5,4 +5,4 @@ compatibility_date = "2026-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "bears-rules"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "7a230c2b-48ba-4872-b9a5-8859ff078a5c"

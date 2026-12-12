@@ -40,7 +40,7 @@ h1,h2,h3 { line-height: 1.02; font-weight: 900; letter-spacing: -1.1px; }
 .hero-copy { position: relative; z-index: 1; padding: 23px 0 23px clamp(22px,4vw,58px); }
 .hero h1 { font: italic 1000 clamp(65px,7.9vw,109px)/.83 var(--display); letter-spacing: -.055em; transform: skew(-3deg);
   color: var(--cream); -webkit-text-stroke: 1.6px var(--ink); text-shadow: 3px 4px var(--ink); white-space: nowrap; }
-.hero h1 em { color: var(--ink); text-shadow: none; }
+.hero h1 em { color: var(--ink); -webkit-text-stroke: 0; letter-spacing: 0; text-shadow: 3px 4px var(--cream); }
 .hero p { font: bold clamp(11px,1.4vw,16px)/1.4 var(--mono); margin-top: 19px; }
 .hero-art { position: absolute; right: 0; top: 0; width: 42%; height: 100%; display: grid; place-items: center; pointer-events: none; }
 .hero-disc { position: absolute; width: 210px; height: 210px; background: #ffd690; border-radius: 50%; border: 2px solid #203347;

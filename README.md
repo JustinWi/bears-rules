@@ -34,7 +34,7 @@ The Node test suite covers speech matching, round sequencing, timing, awards, wa
 
 The Pages workflow tests and publishes `app/` on pushes to `main` that change the app, tests, or Pages workflow. The site is available at <https://justinwi.github.io/bears-rules/>.
 
-For the shared board, create the Cloudflare D1 database with `npx wrangler d1 create bears-rules` in `worker/`. Copy its database ID into `worker/wrangler.toml`. You can set a private hash salt using `npx wrangler secret put IP_SALT` in the worker directory. From the repository root, initialize the remote database and deploy the worker.
+The shared board is live at <https://bears-rules-board.customerdevlabs.workers.dev/board> (Cloudflare Worker `bears-rules-board` and D1 database `bears-rules`, free tier). To redeploy it after a change, run the commands below. To set it up from scratch on another account, create the Cloudflare D1 database with `npx wrangler d1 create bears-rules` in `worker/`. Copy its database ID into `worker/wrangler.toml`. You can set a private hash salt using `npx wrangler secret put IP_SALT` in the worker directory. From the repository root, initialize the remote database and deploy the worker.
 
 ```sh
 cd worker && npx wrangler d1 execute bears-rules --remote --file schema.sql && npx wrangler deploy

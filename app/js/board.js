@@ -32,13 +32,13 @@ export function recordLocal(storage, { initials, score }) {
   return board;
 }
 
-export async function fetchBoard(storage, submission) {
+export async function fetchBoard(storage, submission, boardUrl = BOARD_URL) {
   const local = submission ? recordLocal(storage, submission) : localBoard(storage);
-  if (BOARD_URL) {
+  if (boardUrl) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 4000);
     try {
-      const url = BOARD_URL.replace(/\/$/, '') + (submission ? '/score' : '/board');
+      const url = boardUrl.replace(/\/$/, '') + (submission ? '/score' : '/board');
       const response = await fetch(url, {
         method: submission ? 'POST' : 'GET', credentials: 'omit', signal: controller.signal,
         headers: submission ? { 'Content-Type': 'application/json' } : {},

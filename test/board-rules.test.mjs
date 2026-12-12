@@ -24,9 +24,9 @@ test('offline board keeps best per initials, earliest ties and total across visi
   const map = new Map();
   const storage = { getItem: key => map.get(key), setItem: (key, value) => map.set(key, value) };
   for (const [initials, score] of [['AA',1], ['BB',50], ['AA',50], ['BB',10]]) {
-    await fetchBoard(storage, { initials, score, plays: 1 });
+    await fetchBoard(storage, { initials, score, plays: 1 }, '');
   }
-  assert.deepEqual(await fetchBoard(storage), {
+  assert.deepEqual(await fetchBoard(storage, undefined, ''), {
     offline: true, total: 111, top: [{initials:'BB', score:50}, {initials:'AA', score:50}],
   });
 });
