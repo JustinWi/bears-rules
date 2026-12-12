@@ -126,7 +126,8 @@ function home() {
     <div class="field-art" aria-hidden="true"><div class="yard yard-l">10</div><div class="yard yard-r">20</div>${markings}<div class="speed-lines"></div>${art('football','feature-ball')}</div>
     <div class="arcade-copy"><h3>Flag football</h3><p>One per snap</p><button id="play" class="play-btn ${wallet.get() ? '' : 'empty'}" aria-label="${wallet.get() ? 'Play flag football' : 'Earn a football in practice'}">
     <span>▶ &nbsp;Play</span><span>${art('football','small-ball')} ${wallet.get()}</span></button>
-    ${wallet.get() ? '' : `<span class="earn-hint" role="img" aria-label="Earn footballs in practice">${icon('mic')}${icon('arrow')}${art('football','small-ball')}</span>`}</div></div>
+    ${wallet.get() ? '' : `<span class="earn-hint" role="img" aria-label="Earn footballs in practice">${icon('mic')}${icon('arrow')}${art('football','small-ball')}</span>
+    <p id="earn-note" class="earn-note" role="status"></p>`}</div></div>
     <button id="board" class="board-link"><span class="cup-box">${icon('cup')}</span><strong>Board</strong>${arrow}</button></section></div>`;
   $('#more').onclick = () => {
     const list = $('#other-levels');
@@ -137,36 +138,20 @@ function home() {
     const i = Number(button.dataset.level);
     button.onclick = () => i ? runLevel(LEVELS[i]) : grid();
   });
-  $('#play').onclick = () => wallet.get() ? game() : earnSheet();
+  $('#play').onclick = () => wallet.get() ? game() : nudgePractice();
   $('#board').onclick = () => board();
 }
 
-function earnSheet() {
-  const dialog = document.createElement('dialog');
-  dialog.className = 'earn-sheet';
-  dialog.setAttribute('role','dialog');
-  dialog.setAttribute('aria-modal','true');
-  dialog.setAttribute('aria-label','Earn footballs');
-  dialog.innerHTML = `<div class="earn-content"><button class="earn-close" aria-label="Close">${icon('close')}</button>
-    <div class="earn-story" aria-hidden="true">
-      <div class="earn-beat practice-beat">${art('bear','story-bear')}<span class="speech-bubble">${icon('mic')}</span></div>
-      ${icon('arrow','story-arrow')}
-      <div class="earn-beat reward-beat">${icon('check','story-check')}<span>${art('football','story-ball')}<b>+1</b></span></div>
-      ${icon('arrow','story-arrow')}
-      <div class="earn-beat play-beat"><span class="story-play">${icon('play')}</span>${art('football','flying-ball')}</div>
-    </div><button class="primary earn-practice">${icon('book')} Practice</button></div>`;
-  main.append(dialog);
-  dialog.onclose = () => { dialog.remove(); $('#play')?.focus(); };
-  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
-  dialog.querySelector('.earn-close').onclick = () => dialog.close();
-  const practice = dialog.querySelector('.earn-practice');
-  practice.onclick = () => {
-    dialog.close();
-    const i = currentLevel(learned, cleared);
-    if (i) runLevel(LEVELS[i]); else grid();
-  };
-  dialog.showModal();
-  practice.focus();
+// Empty wallet: say what to do and point at the current practice level (Learn for new players).
+function nudgePractice() {
+  const note = $('#earn-note'), target = main.querySelector('.levels .current-level');
+  if (!note || !target) return;
+  note.innerHTML = `<strong>First, <mark>earn footballs</mark></strong><span>${icon('arrow','note-arrow')}Practice to earn them</span>`;
+  main.querySelector('.earn-hint')?.setAttribute('hidden','');
+  if (!target.querySelector('.nudge-arrow')) target.insertAdjacentHTML('afterbegin', `<span class="nudge-arrow">${icon('arrow')}</span>`);
+  target.classList.remove('nudge'); void target.offsetWidth; target.classList.add('nudge');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  target.scrollIntoView({ block:'nearest', behavior: still ? 'auto' : 'smooth' });
 }
 
 function grid() {

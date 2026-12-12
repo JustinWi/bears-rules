@@ -112,7 +112,7 @@ Learned rules persist in localStorage.
 - While a clip plays, show a "coach talking" animation (sound waves by the bear) so the kid knows to listen, not talk.
 
 ## Footballs (`app/js/wallet.js`)
-- With an empty wallet, Play opens a looping three-beat earn sheet. The bear practices, earns +1, and sends the football into Play. Practice opens the current level. Reduced motion shows all three beats with arrows.
+- With an empty wallet, Play opens no popup. A note under Play says "First, earn footballs" ("earn footballs" highlighted) and "Practice to earn them" with an arrow toward Practice (left on two columns, up on phones). The current level button (Learn for new players) gets a yellow ring, a pulsing glow and a bobbing arrow, and scrolls into view if needed. Reduced motion keeps the ring, glow and arrow still.
 - localStorage key `bears.footballs` (integer >= 0). `createWallet(storage)` takes a Storage-like object (tests pass an in-memory one): `get()`, `add(n)`, `spend()` (returns false at 0).
 - The football count is always visible in a corner (football icon + number). When earned, a small football flies to the counter, the pill bumps, and a bubble and live announcement show the number of plays earned. Reduced motion uses fades.
 
