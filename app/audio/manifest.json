@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "note": "Every clip the game plays. To use a real recording, drop a file with the same name into this folder (or change \"file\" to point at it, e.g. rule1-call.m4a). Keep \"text\" in sync with what is said; scripts/gen-audio.mjs uses it for placeholders.",
+  "clips": {
+    "rule1-call": { "file": "rule1-call.mp3", "text": "Rule number one!" },
+    "rule2-call": { "file": "rule2-call.mp3", "text": "Rule number two!" },
+    "rule3-call": { "file": "rule3-call.mp3", "text": "Rule number three!" },
+    "rule4-call": { "file": "rule4-call.mp3", "text": "Rule number four!" },
+    "rule5-call": { "file": "rule5-call.mp3", "text": "Rule number five!" },
+    "rule6-call": { "file": "rule6-call.mp3", "text": "Rule number six!" },
+    "rule7-call": { "file": "rule7-call.mp3", "text": "Rule seven!" },
+    "rule8-call": { "file": "rule8-call.mp3", "text": "Rule number eight!" },
+    "rule9-call": { "file": "rule9-call.mp3", "text": "Rule number nine!" },
+
+    "rule1-pair": { "file": "rule1-pair.mp3", "text": "Rule number one! Stop the run!" },
+    "rule2-pair": { "file": "rule2-pair.mp3", "text": "Rule number two! Not past you!" },
+    "rule3-pair": { "file": "rule3-pair.mp3", "text": "Rule number three! Watch the belly!" },
+    "rule4-pair": { "file": "rule4-pair.mp3", "text": "Rule number four! Don't stop till you score!" },
+    "rule5-pair": { "file": "rule5-pair.mp3", "text": "Rule number five! Together we thrive!" },
+    "rule6-pair": { "file": "rule6-pair.mp3", "text": "Rule number six! You run or you sit!" },
+    "rule7-pair": { "file": "rule7-pair.mp3", "text": "Rule seven! Always stay in!" },
+    "rule8-pair": { "file": "rule8-pair.mp3", "text": "Rule number eight! Learn to be great!" },
+    "rule9-pair": { "file": "rule9-pair.mp3", "text": "Rule number nine! That ball is mine!" },
+
+    "rule1-explain": { "file": "rule1-explain.mp3", "text": "Stop the run! Running is the easiest way to score, so we stop it first. See the ball, say the ball: see a handoff, yell RUN! Then get in front and grab both flags!" },
+    "rule2-explain": { "file": "rule2-explain.mp3", "text": "Not past you! When you cover a receiver, never let them get behind you, or the ball flies over your head. Keep them in front, so you can still pull their flag!" },
+    "rule3-explain": { "file": "rule3-explain.mp3", "text": "Watch the belly! Jukers fake you out with their head, their feet, and their arms. But the belly goes where they're really going. Watch the belly, and you won't get juked!" },
+    "rule4-explain": { "file": "rule4-explain.mp3", "text": "Don't stop till you score! Somebody grabbed your shirt or belt? If your flag is still on, keep running until the whistle or you score! Don't slow down near the end zone!" },
+    "rule5-explain": { "file": "rule5-explain.mp3", "text": "Together we thrive! We never put each other down. We lift each other up! When we cheer for each other, we get better, and we have way more fun, together!" },
+    "rule6-explain": { "file": "rule6-explain.mp3", "text": "You run or you sit! We run onto the field, off the field, to practice and from practice. If we're not running, we're sitting. Hurt and can't run? Then you sit out." },
+    "rule7-explain": { "file": "rule7-explain.mp3", "text": "Always stay in! Never run out of bounds. That's like pulling your own flag! Near the sideline? Spin back inside, and keep running till you score!" },
+    "rule8-explain": { "file": "rule8-explain.mp3", "text": "Learn to be great! Nobody is born great. Great players learn. The only way to fail is to not learn from a mistake. We might lose, but if we're learning, we never fail!" },
+    "rule9-explain": { "file": "rule9-explain.mp3", "text": "That ball is mine! When the ball is in the air, it doesn't matter who threw it. That ball is mine! High or low, in front or behind, get hungry and attack the ball!" },
+
+    "now-your-turn": { "file": "now-your-turn.mp3", "text": "Now it's your turn!" },
+    "your-turn": { "file": "your-turn.mp3", "text": "Your turn!" },
+    "nice": { "file": "nice.mp3", "text": "Nice!" },
+    "try-again": { "file": "try-again.mp3", "text": "Try again!" },
+    "one-more-time": { "file": "one-more-time.mp3", "text": "One more time!" },
+    "too-slow": { "file": "too-slow.mp3", "text": "Too slow! Faster next time!" },
+    "level-complete": { "file": "level-complete.mp3", "text": "Level complete! Great job, Bears!" },
+    "touchdown": { "file": "touchdown.mp3", "text": "Touchdown!" }
+  }
+}

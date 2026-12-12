@@ -1,0 +1,13 @@
+{
+  "name": "bears-rules",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Call-and-response rules game for the Walnut Acres 3rd Grade Bears flag football team.",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "serve": "node scripts/serve.mjs",
+    "audio": "node scripts/gen-audio.mjs"
+  },
+  "license": "MIT"
+}
