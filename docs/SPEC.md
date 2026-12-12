@@ -81,7 +81,7 @@ Not in scope: a "what does it mean" level (later). Do not add a placeholder butt
 ### Learn level
 The checklist has nine rows with the rule number, response and play or lock icon. Completed rows show an orange check. The first unlearned rule is highlighted, and completed rows can be replayed. The star tally shows progress. Next rule opens the first unfinished rule. Picking rule N runs:
 1. Play `ruleN-pair` while showing the call and the response big on screen.
-2. Play `now-your-turn`.
+2. Play `now-your-turn` with a tappable 1.2-second x3 preview. The three large practice pips show the current repeat and count (1/3 to 3/3). A correct answer fills its pip orange with a check.
 3. Round: play `ruleN-call` (call text shown, response text shown as a faded hint), then listen. Match -> big animated checkmark, `nice`, +1 football. Miss -> `try-again`, replay `ruleN-pair`, then repeat the round. Repeat rounds until 3 correct (a 3-pip progress row fills).
 4. Play `ruleN-explain` (about 10 s) with a "listening" animation (bear + sound waves) and the response big on screen. A small skip button.
 5. Play `one-more-time`, then one more round with the response hint hidden. Match -> rule learned (star, +2 bonus footballs), then offer next rule (big arrow) or home. Miss -> `try-again`, replay pair, retry this final round.
@@ -92,7 +92,7 @@ Learned rules persist in localStorage.
 - Each rule: play `ruleN-call` with only the call text shown, then listen. Match -> checkmark, `nice`, +1 football, next rule. Miss -> `try-again`, one more try. Second miss -> play `ruleN-pair` (teach it), no football, next rule.
 - Progress: 9 dots across the top (green = got it, gray = missed, white = to come).
 - End screen: stars for the count right, footballs earned this level (animated count-up), `level-complete` clip; +3 bonus footballs when all 9 were right on the first try. Buttons: play again, home, go play (mini-game).
-- Speed levels: after the call clip ends, a shrinking bar shows the 1.5 s window. The answer counts only if speech began in time: the first recognition event (`speechstart`, or the first `result`, interim or final, whichever comes first) must arrive within `SPEED_MS + SPEECH_LAG_MS` of the call clip ending (`SPEED_MS = 1500`, `SPEECH_LAG_MS = 700` because recognizers report speech late). Late -> `too-slow`, counted as a miss (same retry rules). In tap mode the window is `TAP_SPEED_MS = 3000` from the end of the call clip, and the choices appear when the call clip starts. Export these constants and a pure `inTime(level, mode, clipEndMs, firstEventMs)` from `levels.js`.
+- Speed shows a three-second bar. Speech start or the first result must arrive within 3700 ms of the later of clip end and mic readiness. Without a ready event, use clip end. Tap gets 3000 ms from clip end and shows choices during the call. Late answers play `too-slow` and follow the usual retry rules.
 - Keep it snappy: about 400 ms between feedback and the next call.
 
 `test/levels.test.mjs`: order permutations, learn-level state machine (3 correct -> explain -> one more -> learned; a miss does not count; a miss in the final round retries it), easy-level miss/retry/teach logic, `inTime` boundaries for speech and tap, football awards (+1 per correct, +2 learn bonus, +3 perfect bonus) as pure functions or a pure reducer.
@@ -100,8 +100,8 @@ Learned rules persist in localStorage.
 ## Speech and fallback (`app/js/speech.js`)
 - `const SR = window.SpeechRecognition || window.webkitSpeechRecognition`. Settings: `lang = 'en-US'`, `interimResults = true`, `maxAlternatives = 5`, `continuous = false`.
 - Start listening right after the call clip ends. Check every interim and final result's alternatives with `isMatchAny`; succeed on the first match and stop recognition right away (do not wait for the final result). A non-matching final result, `no-speech`, or 6 s with no match = miss.
-- While listening: a large pulsing mic animation in team colors, plus a live-captions line showing what the recognizer heard (small, so kids see it is listening).
-- Errors `not-allowed`, `service-not-allowed`, `audio-capture`, `network`, or `start()` throwing twice in a row: switch to tap mode for this session and show a small crossed-mic icon. A big mic button is always visible during the kid's turn; tapping it (re)starts listening inside the tap gesture.
+- Warm up recognition once before the first clip and close it on readiness or after 1.5 s. After each call, show a gray mic and “Wait…” until recognition starts. Then show “Talk!”, a red recording dot, waves and live captions. The six-second expiry restarts at readiness.
+- “Restart mic” and “Use tap” share a secondary control row. Permission denial, device or network failure, or two failed starts switch the session to tap.
 - Tap mode (also selectable with a mic/hand toggle on the home screen, saved in localStorage; default is mic when `SR` exists, tap when it does not): during the kid's turn show 3 big buttons, the right response plus 2 other rules' responses, shuffled. Tap right -> success; tap wrong -> miss. Footballs are earned the same way.
 - No kid is ever stuck: every wait has a timeout and a visible way forward.
 
@@ -112,6 +112,7 @@ Learned rules persist in localStorage.
 - While a clip plays, show a "coach talking" animation (sound waves by the bear) so the kid knows to listen, not talk.
 
 ## Footballs (`app/js/wallet.js`)
+- With an empty wallet, Play opens a looping three-beat earn sheet. The bear practices, earns +1, and sends the football into Play. Practice opens the current level. Reduced motion shows all three beats with arrows.
 - localStorage key `bears.footballs` (integer >= 0). `createWallet(storage)` takes a Storage-like object (tests pass an in-memory one): `get()`, `add(n)`, `spend()` (returns false at 0).
 - The football count is always visible in a corner (football icon + number). When earned, a small football flies to the counter, the pill bumps, and a bubble and live announcement show the number of plays earned. Reduced motion uses fades.
 
@@ -119,10 +120,10 @@ Learned rules persist in localStorage.
 
 - Spend one football for each offensive snap. Drag or use arrows/WASD to run. Quick and Deep send two receivers upfield. Tap a receiver or press 1 or 2 within four game seconds to throw. On a run the receivers jog four yards and hold.
 - Start 40 yards from goal. The yellow line and tag mark the snap and remaining yards. A down or sideline advances the next spot by the gain. Incompletes and sacks keep the spot. Only a touchdown scores, worth seven points with confetti and the `touchdown` clip.
-- Next after a touchdown always starts free defense at the 40. The rival weaves and jukes. Drag or steer the bear into contact, then tap a visible yellow flag or press 1 (left) or 2 (right). Two misses or 2.5 seconds in a grab give the rival a burst and briefly stun the bear. Pulling a flag or forcing him out keeps the score. A rival touchdown subtracts seven, with a floor of zero. Both results return the offense to the 40.
+- Next after a touchdown starts free defense at the 40. Defense faces the other way, with the rival running down toward the bear and end zone. Contact freezes the field behind a five-second close-up. Tap a flag or press 1 (left) or 2 (right). At seven points or below, both large flags stay visible and three misses allow escape. By 42 points, the rival jukes every 0.6 s, briefly hides smaller flags and escapes after two misses. The first pull always uses easy settings and its clock waits for input. A pull or sideline stop preserves the score. A rival touchdown costs seven, with a floor of zero.
 - Defense cues use `their-ball` at the snap, `stopped` for a stop and `they-scored` for a rival touchdown. Play continues if the recordings are missing.
 - A ghost hand demonstrates steering, throwing, chasing and grabbing. First-time run and defense wait for input. First-time pass runs at 0.35 speed until the throw. Each completed gesture is saved under `bears.tip.<action>`. Reduced motion uses a static hand.
-- Next play spends one football. End drive or the game’s header Back saves a played drive with initials and a personal best. Only offensive snaps count toward the 50-play limit. The game exposes `data-phase` on `section.game` and pauses its animation loop when the tab is hidden.
+- Next play spends one football. End drive and Back pause for “End game?” with Keep playing or End game. Automatic endings skip the prompt. A new positive personal best celebrates for 1.5 s before offering to post with saved or new initials. Not now goes home. Reduced motion reveals the form immediately. Other played drives keep their usual initials and score summary. Only offensive snaps count toward the 50-play limit. The game exposes `data-phase` and pauses while hidden.
 
 ## Leaderboard
 ### Shared rules (`app/js/board-rules.js`, imported by the browser and by the worker)
@@ -151,9 +152,9 @@ Cloudflare Worker + D1. `worker/src/handler.js` exports `async function handle(r
 - Bears theme with original art only (inline SVG or CSS): a friendly cartoon bear mascot head; navy (#13294b-ish), orange (#f26a21-ish), bear brown, field green. No NFL or Madden names, logos, fonts or likeness; no team "C" logo.
 - Title on home: "Bears Rules" with the mascot; small subtitle "Walnut Acres 3rd Grade Bears".
 - Motion: checkmark pop, listening pulse, football fly, confetti. Under `prefers-reduced-motion: reduce`, replace motion with simple fades/static states.
-- Screens: home (levels, Play, Board, mic/tap toggle, football count), Learn checklist, round screen, level end, mini-game, board, initials entry. Back returns to the checklist from a Learn round or Learn summary, ends a drive in the game, and returns home elsewhere.
+- Back returns to the checklist from Learn rounds and summaries, opens the leave confirmation during a football game, and returns home elsewhere.
 - Accessible names on icon buttons (`aria-label`), visible focus rings, readable contrast.
-- Test hooks: the round screen exposes `data-state` on `<main>` (`playing`, `listening`, `tap`, `correct`, `miss`, `explain`, `done`) so automated screenshots can wait for states. `?unlock=all` opens every rule and level while preserving real progress. URL parameter `?mode=tap` forces tap mode (for testing on a desktop without a mic).
+- The round exposes `data-state` on `<main>` (`playing`, `repeats`, `mic-wait`, `listening`, `tap`, `correct`, `miss`, `explain`, `done`). `?unlock=all` opens every rule and level while preserving progress. `?mode=tap` forces tap mode.
 
 ## README.md
 What it is, how to play, run locally (`npm run serve`), tests (`npm test`), deploy (Pages on push to main; worker: `cd worker && npx wrangler d1 execute bears-rules --remote --file schema.sql && npx wrangler deploy`, then set `BOARD_URL` in `app/config.js`), and a section "Swapping in real recordings": every clip is a named file in `app/audio/` listed in `app/audio/manifest.json`; record the same words, save with the same file name (or point `file` at the new name, e.g. `.m4a`), commit; the explainers are ~10 s, calls should be short and crisp with no silence before or after; regenerate placeholders with `node scripts/gen-audio.mjs --env-file <.env with OPENAI_API_KEY> [--force] [--only id]`. Also list the clip ids and their words (from the manifest). Say the "what does it mean" level is planned for later.

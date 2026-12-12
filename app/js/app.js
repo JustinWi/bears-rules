@@ -2,9 +2,9 @@ import { RULES } from './rules.js';
 import { LEVELS, startLevel, answer, afterExplanation, isSpeed, inTime, shuffle, SPEED_MS, TAP_SPEED_MS } from './levels.js';
 import { firstUnlearned, ruleUnlocked, levelDone, levelUnlocked, currentLevel } from './progress.js';
 import { createWallet } from './wallet.js';
-import { audioReady, play, stopAudio } from './audio.js';
-import { hasSpeech, listen } from './speech.js';
-import { startGame } from './game.js';
+import { audioReady, play, stopAudio, primeAudio } from './audio.js';
+import { hasSpeech, listen, warmMic } from './speech.js';
+import { startGame, confetti } from './game.js';
 import { cleanInitials } from './board-rules.js';
 import { fetchBoard, localBoard } from './board.js';
 
@@ -126,7 +126,7 @@ function home() {
     <div class="field-art" aria-hidden="true"><div class="yard yard-l">10</div><div class="yard yard-r">20</div>${markings}<div class="speed-lines"></div>${art('football','feature-ball')}</div>
     <div class="arcade-copy"><h3>Flag football</h3><p>One per snap</p><button id="play" class="play-btn ${wallet.get() ? '' : 'empty'}" aria-label="${wallet.get() ? 'Play flag football' : 'Earn a football in practice'}">
     <span>▶ &nbsp;Play</span><span>${art('football','small-ball')} ${wallet.get()}</span></button>
-    ${wallet.get() ? '' : '<small class="earn-hint"><b>↖</b> Earn footballs in practice</small>'}</div></div>
+    ${wallet.get() ? '' : `<span class="earn-hint" role="img" aria-label="Earn footballs in practice">${icon('mic')}${icon('arrow')}${art('football','small-ball')}</span>`}</div></div>
     <button id="board" class="board-link"><span class="cup-box">${icon('cup')}</span><strong>Board</strong>${arrow}</button></section></div>`;
   $('#more').onclick = () => {
     const list = $('#other-levels');
@@ -137,8 +137,36 @@ function home() {
     const i = Number(button.dataset.level);
     button.onclick = () => i ? runLevel(LEVELS[i]) : grid();
   });
-  $('#play').onclick = () => wallet.get() ? game() : grid();
+  $('#play').onclick = () => wallet.get() ? game() : earnSheet();
   $('#board').onclick = () => board();
+}
+
+function earnSheet() {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'earn-sheet';
+  dialog.setAttribute('role','dialog');
+  dialog.setAttribute('aria-modal','true');
+  dialog.setAttribute('aria-label','Earn footballs');
+  dialog.innerHTML = `<div class="earn-content"><button class="earn-close" aria-label="Close">${icon('close')}</button>
+    <div class="earn-story" aria-hidden="true">
+      <div class="earn-beat practice-beat">${art('bear','story-bear')}<span class="speech-bubble">${icon('mic')}</span></div>
+      ${icon('arrow','story-arrow')}
+      <div class="earn-beat reward-beat">${icon('check','story-check')}<span>${art('football','story-ball')}<b>+1</b></span></div>
+      ${icon('arrow','story-arrow')}
+      <div class="earn-beat play-beat"><span class="story-play">${icon('play')}</span>${art('football','flying-ball')}</div>
+    </div><button class="primary earn-practice">${icon('book')} Practice</button></div>`;
+  main.append(dialog);
+  dialog.onclose = () => { dialog.remove(); $('#play')?.focus(); };
+  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+  dialog.querySelector('.earn-close').onclick = () => dialog.close();
+  const practice = dialog.querySelector('.earn-practice');
+  practice.onclick = () => {
+    dialog.close();
+    const i = currentLevel(learned, cleared);
+    if (i) runLevel(LEVELS[i]); else grid();
+  };
+  dialog.showModal();
+  practice.focus();
 }
 
 function grid() {
@@ -155,18 +183,28 @@ function grid() {
   }).join('')}</ol></section>`;
   main.querySelectorAll('[data-rule]:enabled').forEach(b => { b.onclick = () => runLevel('Learn', Number(b.dataset.rule)); });
 }
-function dots(state) {
-  const learn = state.level === 'Learn';
-  const count = learn ? 3 : 9;
-  return `<div class="dots" aria-label="${learn ? state.practice : state.results.filter(Boolean).length} of ${count} correct">${Array.from({length:count}, (_,i) => {
-    const got = learn ? (i < state.practice ? true : undefined) : state.results[i];
-    return '<i class="' + (got === undefined ? '' : got ? 'got' : 'missed') + '"></i>';
+function dots(state, feedback) {
+  if (state.level === 'Learn') {
+    if (state.phase === 'final' || state.phase === 'done') return '';
+    const count = state.practice;
+    const pips = [0,1,2].map(i => {
+      if (i < count) {
+        const pop = feedback === 'correct' && i === count-1;
+        return `<i class="got ${pop ? 'just-filled' : ''}">${icon('check')}</i>`;
+      }
+      return `<i class="${!feedback && i === count ? 'current' : ''}"></i>`;
+    });
+    return `<div class="dots learn-dots" aria-label="${count} of 3 correct">${pips.join('')}<b>${feedback === 'correct' ? count : count+1}/3</b></div>`;
+  }
+  return `<div class="dots" aria-label="${state.results.filter(Boolean).length} of 9 correct">${Array.from({length:9}, (_,i) => {
+    const got = state.results[i];
+    return `<i class="${got === undefined ? '' : got ? 'got' : 'missed'}"></i>`;
   }).join('')}</div>`;
 }
-function roundLayout(state, rule) {
-  main.innerHTML = `<section class="round-card"><div class="round-head"><span>${icon(levelIcons[LEVELS.indexOf(state.level)])} ${state.level}</span><div id="pips">${dots(state)}</div></div>
+function roundLayout(state, rule, preview = false) {
+  main.innerHTML = `<section class="round-card"><div class="round-head"><span>${icon(levelIcons[LEVELS.indexOf(state.level)])} ${state.level}</span><div id="pips">${preview ? '' : dots(state)}</div></div>
   <div class="round-body">${coach()}<h1>${rule.call}</h1><h2 id="response"></h2><div id="feedback"></div>
-  <div id="turn"></div><p id="caption"></p></div></section>`;
+  <div id="mic-status" role="status"></div><div id="turn"></div><p id="caption"></p></div></section>`;
 }
 function showHint(rule, fade = false) {
   const node = $('#response');
@@ -226,19 +264,32 @@ async function attempt(state, rule, signal) {
   const clipEnd = performance.now();
   if (signal.aborted) return 'cancel';
   if (tap) { bar(state.level, TAP_SPEED_MS, clipEnd); return tap(clipEnd); }
-  main.dataset.state = 'listening';
-  $('#turn').innerHTML = `<button class="mic-btn" aria-label="Restart microphone">${icon('mic')}</button>
-    <button class="text-btn tap-instead">Use tap</button>`;
-  bar(state.level, SPEED_MS, clipEnd);
+  const status = $('#mic-status');
+  function waitForMic() {
+    main.dataset.state = 'mic-wait';
+    status.removeAttribute('aria-label');
+    status.innerHTML = `<i class="wait-ring"></i>${icon('mic')} Wait…`;
+    $('#turn .timer-bar')?.remove();
+  }
+  waitForMic();
+  $('#turn').innerHTML = '<div class="mic-actions"><button class="text-btn restart-mic">Restart mic</button><button class="text-btn tap-instead">Use tap</button></div>';
   const micSession = new AbortController();
   const stop = () => micSession.abort();
   signal.addEventListener('abort', stop, { once:true });
   const mic = listen({ rule:rule.n, level:state.level, clipEnd, signal:micSession.signal,
+    onReady: at => {
+      main.dataset.state = 'listening';
+      status.setAttribute('aria-label','Listening');
+      status.innerHTML = `<i class="record-dot"></i>${icon('mic')}<span class="sound-bars"><i></i><i></i><i></i><i></i></span> Talk!`;
+      bar(state.level, SPEED_MS, at);
+    },
     caption: text => { if (!signal.aborted) $('#caption').textContent = text; } });
-  $('.mic-btn').onclick = mic.restart;
+  $('.restart-mic').onclick = () => { waitForMic(); mic.restart(); };
   let manual = false;
   $('.tap-instead').onclick = () => { manual = true; stop(); };
   const result = await mic.result;
+  status.replaceChildren();
+  status.removeAttribute('aria-label');
   signal.removeEventListener('abort', stop);
   if (signal.aborted || (!manual && result !== 'fallback')) return result;
   if (manual) { preferred = 'tap'; storage.setItem('bears.mode', 'tap'); }
@@ -248,20 +299,40 @@ async function attempt(state, rule, signal) {
   bar(state.level, TAP_SPEED_MS, clipEnd);
   return fallback(clipEnd);
 }
+async function repeatsIntro(signal) {
+  main.dataset.state = 'repeats';
+  main.innerHTML = `<section class="round-card repeat-card"><button class="repeat-intro" aria-label="Skip intro">
+    <span class="intro-pips"><i></i><i></i><i></i></span><b>x3</b></button></section>`;
+  const intro = new AbortController();
+  const skip = () => { intro.abort(); stopAudio(); };
+  signal.addEventListener('abort', skip, { once:true });
+  $('.repeat-intro').onclick = skip;
+  play('now-your-turn');
+  await delay(1200, intro.signal);
+  signal.removeEventListener('abort', skip);
+}
 async function runLevel(level, chosen = 1) {
   if (!levelUnlocked(LEVELS.indexOf(level), learned, cleared, unlockAll)) return;
   if (level === 'Learn' && !ruleUnlocked(chosen, learned, unlockAll)) return;
   const signal = switchView('round', level === 'Learn' ? grid : home);
   let state = startLevel(level, chosen);
+  if (mode() === 'mic') {
+    roundLayout(state, RULES[state.order[0]-1], true);
+    primeAudio();
+    const permitted = await warmMic(signal);
+    if (signal.aborted) return;
+    if (!permitted) micFailed = true;
+  }
   if (level === 'Learn') {
     const rule = RULES[chosen-1];
-    roundLayout(state, rule); showHint(rule);
+    roundLayout(state, rule, true); showHint(rule);
     await play('rule' + chosen + '-pair');
     if (signal.aborted) return;
-    await play('now-your-turn');
+    await repeatsIntro(signal);
   }
   while (!signal.aborted && state.phase !== 'done') {
     const n = state.order[state.index], rule = RULES[n-1];
+    main.dataset.state = 'playing';
     roundLayout(state, rule);
     const result = await attempt(state, rule, signal);
     if (signal.aborted) return;
@@ -272,7 +343,7 @@ async function runLevel(level, chosen = 1) {
     $('#caption').textContent = '';
     $('#feedback').innerHTML = correct ? icon('check','big-check') : '<span class="retry-symbol">↻</span>';
     $('#status').textContent = correct ? 'Correct!' : result === 'late' ? 'Too slow' : 'Try again';
-    $('#pips').innerHTML = dots(next);
+    $('#pips').innerHTML = dots(next, main.dataset.state);
     award(next.earned - state.earned);
     if (level === 'Learn' && next.phase === 'done') {
       learned.add(n); storage.setItem('bears.learned', JSON.stringify([...learned]));
@@ -286,6 +357,7 @@ async function runLevel(level, chosen = 1) {
     }
     state = next;
     if (state.phase === 'explain') {
+      $('#pips').replaceChildren();
       main.dataset.state = 'explain'; $('#feedback').replaceChildren(); showHint(rule);
       $('#turn').innerHTML = '<button class="text-btn" id="skip">Skip →</button>';
       $('#skip').onclick = stopAudio;
@@ -324,21 +396,23 @@ function game() {
   const signal = switchView('game-screen', () => $('#end-drive').click());
   startGame({ main, wallet, storage, refresh, signal, audio:play, onEnd: drive => {
     if (!drive.plays) return home();
-    const best = Math.max(Number(storage.getItem('bears.best.v2')) || 0, drive.score);
-    storage.setItem('bears.best.v2', best);
+    const previousBest = Number(storage.getItem('bears.best.v2')) || 0;
+    const isNewBest = drive.plays > 0 && drive.score > 0 && drive.score > previousBest;
+    storage.setItem('bears.best.v2', Math.max(previousBest, drive.score));
+    if (isNewBest) return highScore(drive);
     const initials = cleanInitials(storage.getItem('bears.initials'));
     if (initials) driveDone(drive, initials);
     else enterInitials(drive);
   } });
 }
-function enterInitials(drive) {
-  switchView('initials');
+function initialsForm(posting = false) {
   const existing = cleanInitials(storage.getItem('bears.initials')) || '';
-  main.innerHTML = `<section class="sheet centered">${icon('cup','large-icon')}
-  ${drive ? '<p class="drive-line">Drive score <b>' + drive.score + '</b> · Best <b>' + storage.getItem('bears.best.v2') + '</b></p>' : ''}
-  <h1>Your initials</h1><form><label for="letters">Pick 2–3 letters</label>
+  return `<form><label for="letters">${posting ? 'Post it for the team?' : 'Pick 2–3 letters'}</label>
   <input id="letters" aria-describedby="initial-error" class="letter-boxes" maxlength="3" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${existing}">
-  <p id="initial-error" role="status"></p><button class="primary">Save initials</button></form></section>`;
+  <p id="initial-error" role="status"></p><button class="primary">${posting ? 'Post' : 'Save initials'}</button>
+  ${posting ? '<button type="button" class="text-btn" id="not-now">Not now</button>' : ''}</form>`;
+}
+function bindInitials(onSave) {
   const input = $('#letters');
   input.oninput = () => { input.value = input.value.toUpperCase().replace(/[^A-Z]/g,''); $('#initial-error').textContent = ''; };
   main.querySelector('form').onsubmit = event => {
@@ -346,8 +420,28 @@ function enterInitials(drive) {
     const initials = cleanInitials(input.value);
     if (!initials) { $('#initial-error').textContent = 'Try another set of letters'; input.focus(); return; }
     storage.setItem('bears.initials', initials);
-    if (drive) driveDone(drive, initials); else board();
+    onSave(initials);
   };
+}
+function enterInitials(drive) {
+  switchView('initials');
+  main.innerHTML = `<section class="sheet centered">${icon('cup','large-icon')}
+  ${drive ? '<p class="drive-line">Drive score <b>' + drive.score + '</b> · Best <b>' + storage.getItem('bears.best.v2') + '</b></p>' : ''}
+  <h1>Your initials</h1>${initialsForm()}</section>`;
+  bindInitials(initials => drive ? driveDone(drive, initials) : board());
+}
+async function highScore(drive) {
+  const signal = switchView('high-score');
+  main.innerHTML = `<section class="sheet record-sheet"><div class="record-banner">${icon('cup','record-cup')}
+    <h1>New high score!</h1><strong class="record-score">${drive.score}</strong></div>
+    <div class="post-card" hidden>${initialsForm(true)}</div></section>`;
+  bindInitials(initials => board(fetchBoard(storage, { initials, score:drive.score, plays:drive.plays })));
+  $('#not-now').onclick = home;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    confetti($('.record-banner'));
+    await delay(1500, signal);
+  }
+  if (!signal.aborted) $('.post-card').hidden = false;
 }
 function driveDone(drive, initials) {
   const signal = switchView('summary');

@@ -64,7 +64,7 @@ test('speech adapter accepts interim alternatives, respects first-event timing, 
   }
   globalThis.window = { webkitSpeechRecognition: Recognition };
   t.after(() => { delete globalThis.window; });
-  const { listen } = await import('../app/js/speech.js');
+  const { listen, warmMic } = await import('../app/js/speech.js');
   const signal = new AbortController().signal;
   const clock = t.mock.method(performance, 'now', () => 10000);
   const start = (level = 'Easy') => listen({ rule: 1, level, clipEnd: 10000,
@@ -84,6 +84,20 @@ test('speech adapter accepts interim alternatives, respects first-event timing, 
   mic = start('Speed');
   recognizer.hear(['stop the run']);
   assert.equal(await mic.result, 'late');
+  t.mock.timers.enable({ apis:['setTimeout'] });
+  clock.mock.mockImplementation(() => 10000);
+  const readyTimes = [];
+  mic = listen({ rule:1, level:'Speed', clipEnd:10000, signal, caption:() => {}, onReady:at => readyTimes.push(at) });
+  clock.mock.mockImplementation(() => 11500);
+  t.mock.timers.tick(1500);
+  recognizer.onstart();
+  recognizer.onaudiostart();
+  clock.mock.mockImplementation(() => 15200);
+  t.mock.timers.tick(3700);
+  recognizer.onspeechstart();
+  recognizer.hear(['stop the run']);
+  assert.equal(await mic.result, 'correct');
+  assert.deepEqual(readyTimes, [11500]);
   mic = start();
   const previous = recognizer;
   mic.restart();
@@ -97,4 +111,16 @@ test('speech adapter accepts interim alternatives, respects first-event timing, 
   }
   throwsLeft = 2;
   assert.equal(await start().result, 'fallback');
+
+  let warmed = warmMic(signal);
+  recognizer.onaudiostart();
+  assert.ok(await warmed);
+  assert.ok(recognizer.aborted);
+  warmed = warmMic(signal);
+  recognizer.onerror({ error:'not-allowed' });
+  assert.equal(await warmed, false);
+  warmed = warmMic(signal);
+  t.mock.timers.tick(1500);
+  assert.ok(await warmed);
+  assert.ok(recognizer.aborted);
 });

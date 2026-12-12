@@ -57,9 +57,9 @@ test('perfect bonus requires all nine on first try', () => {
 });
 
 test('speed boundaries include the last millisecond', () => {
-  assert.deepEqual([SPEED_MS, SPEECH_LAG_MS, TAP_SPEED_MS], [1500, 700, 3000]);
+  assert.deepEqual([SPEED_MS, SPEECH_LAG_MS, TAP_SPEED_MS], [3000, 700, 3000]);
   for (const level of ['Speed', 'Speed Mix']) {
-    for (const [mode, limit] of [['speech', 2200], ['tap', 3000]]) {
+    for (const [mode, limit] of [['speech', 3700], ['tap', 3000]]) {
       assert.ok(inTime(level, mode, 100, 100 + limit));
       assert.ok(!inTime(level, mode, 100, 101 + limit));
       assert.ok(!inTime(level, mode, 100, null));

@@ -18,7 +18,8 @@ export function fieldTutorial(field, storage) {
       hide();
       if (seen.has(name)) return;
       action = name;
-      node.classList.toggle('drag', name === 'run' || name === 'defense');
+      node.classList.toggle('drag', name === 'run' || name === 'defense' || name === 'grab');
+      node.classList.toggle('grip', name === 'grab');
       node.classList.add('show');
     },
     position(x, y, endX = x, endY = y) {

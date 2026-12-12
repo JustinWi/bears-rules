@@ -12,8 +12,13 @@ export function stopAudio() {
   cancelPlayback?.();
 }
 
-// Once the home buttons are active the manifest is settled, so play() is called
-// synchronously from the first level/rule gesture, including on mobile Safari.
+// Unlock the shared player inside the level tap, before awaiting microphone permission.
+export function primeAudio() {
+  player.src = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==';
+  player.play().catch(() => {});
+}
+
+// Tap levels play directly from the first gesture. Mic levels prime this player first.
 export function play(id) {
   stopAudio();
   const clip = clips[id];

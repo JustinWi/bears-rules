@@ -5,12 +5,12 @@ A phone-first flag football game for the Walnut Acres 3rd Grade Bears. Listen to
 ## How to play
 
 - **Practice** highlights your current level and shows the next unlock. **More** opens the rest. Finish each level to open the next one. For testing, `?unlock=all` opens every level and rule.
-- **Learn** is an ordered checklist. Play the first unfinished rule or replay a checked one. Hear the call and response, get it right three times, listen to the coach's explanation, then answer once without the hint. Each correct answer earns one football. The final answer also earns a star and two bonus footballs.
-- **Easy** calls the nine rules in order. **Mix** shuffles them. **Speed** and **Speed Mix** start the clock when the coach finishes the call. Get all nine on the first try for three bonus footballs.
-- **Mic mode** listens for your answer. Tap the mic to restart it, or choose **Use tap** for three response buttons. The clubhouse toggle saves your preferred mode. An unavailable microphone switches the current session to tap. Open `?mode=tap` to force tap controls.
+- **Learn** is an ordered checklist. Hear the call and response, then watch for **x3**. Fill three check circles, hear the explanation, and answer once without the hint. Each correct answer earns a football. The final answer also earns a star and two bonus footballs. With an empty wallet, **Play** shows the bear earning a football and a **Practice** shortcut.
+- **Easy** calls the nine rules in order. **Mix** shuffles them. **Speed** and **Speed Mix** give you three seconds. Tap timing starts after the call. Mic timing starts when the mic is ready, with 700 ms for speech recognition. Get all nine on the first try for three bonus footballs.
+- **Mic mode** warms up before the coach speaks. Wait for the red dot and **Talk!**. **Restart mic** retries and **Use tap** offers three choices. The clubhouse toggle saves your preferred mode. An unavailable microphone switches the session to tap. Open `?mode=tap` to force tap controls.
 - **Play** spends one football per offensive snap. Choose Run, Quick, or Deep. Drag or use arrows/WASD to steer. Tap a receiver or press 1 or 2 to throw. The yellow line marks the snap, with yards remaining on its tag. Gains move the ball forward, and a touchdown scores seven.
-- After a touchdown, **Next** starts free defense. Catch the rival, then tap a visible yellow flag or press 1 (left) or 2 (right). Two misses or a slow grab let him break free. A rival touchdown costs seven points, down to zero. The ghost hand demonstrates each action until you complete it.
-- **End drive** saves your score. The first drive asks for two or three initials. **Board** shows the team's total and the best drive for each of the top ten initials. Use **Edit initials** to change yours.
+- After a touchdown, **Next** starts free defense. The rival runs down the screen toward your bear. Catch him to open a five-second close-up. Tap a yellow flag or press 1 (left) or 2 (right). The first grab shows a hand and waits for input. As your score rises, flags shrink and the rival jukes and hides them. A rival touchdown costs seven points, down to zero.
+- **End drive** or **Back** pauses for confirmation. A new personal best earns a trophy, then you can post with initials or choose **Not now**. Other drives use the saved initials or ask for them. **Board** shows the team total and ten best drives by initials. **Edit initials** changes yours.
 
 The “what does it mean” level is planned for later.
 

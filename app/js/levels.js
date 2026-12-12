@@ -1,6 +1,6 @@
 import { RULES } from './rules.js';
 
-export const SPEED_MS = 1500;
+export const SPEED_MS = 3000;
 export const SPEECH_LAG_MS = 700;
 export const TAP_SPEED_MS = 3000;
 export const LEVELS = ['Learn', 'Easy', 'Mix', 'Speed', 'Speed Mix'];

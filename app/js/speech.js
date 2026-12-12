@@ -5,14 +5,38 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const hasSpeech = Boolean(SR);
 const unavailable = new Set(['not-allowed', 'service-not-allowed', 'audio-capture', 'network']);
 
+export function warmMic(signal) {
+  return new Promise(resolve => {
+    let probe;
+    const timer = setTimeout(finish, 1500);
+    function finish(error) {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      if (probe) {
+        probe.onstart = probe.onaudiostart = probe.onerror = probe.onend = null;
+        try { probe.abort(); } catch { /* Already closed. */ }
+      }
+      resolve(error !== 'not-allowed' && error !== 'service-not-allowed');
+    }
+    if (signal.aborted) return finish();
+    signal.addEventListener('abort', finish, { once:true });
+    try {
+      probe = new SR();
+      probe.onstart = probe.onaudiostart = probe.onend = () => finish();
+      probe.onerror = event => finish(event.error);
+      probe.start();
+    } catch { finish(); }
+  });
+}
+
 // A manual restart replaces the recognizer without extending either deadline.
-export function listen({ rule, level, clipEnd, caption, signal }) {
-  let active, firstEvent, startedFailures = 0, ended = false, expire, speedTimer, resolve;
+export function listen({ rule, level, clipEnd, caption, signal, onReady }) {
+  let active, firstEvent, readyAt, startedFailures = 0, ended = false, expire, speedTimer, resolve;
   const result = new Promise(done => { resolve = done; });
 
   function detach() {
     if (!active) return;
-    active.onspeechstart = active.onresult = active.onerror = active.onend = null;
+    active.onstart = active.onaudiostart = active.onspeechstart = active.onresult = active.onerror = active.onend = null;
     try { active.abort(); } catch { /* Already ended. */ }
     active = null;
   }
@@ -27,10 +51,18 @@ export function listen({ rule, level, clipEnd, caption, signal }) {
     resolve(value);
   }
   function cancel() { finish('cancel'); }
+  const windowStart = () => Math.max(clipEnd, readyAt ?? clipEnd);
+  function deadlines() {
+    clearTimeout(expire);
+    clearTimeout(speedTimer);
+    expire = setTimeout(() => finish('miss'), 6000);
+    if (isSpeed(level) && firstEvent === undefined) speedTimer = setTimeout(() => finish('late'),
+      Math.max(0, windowStart() + SPEED_MS + SPEECH_LAG_MS + 1 - performance.now()));
+  }
   function markSpeech() {
     firstEvent ??= performance.now();
     clearTimeout(speedTimer);
-    if (!inTime(level, 'speech', clipEnd, firstEvent)) finish('late');
+    if (!inTime(level, 'speech', windowStart(), firstEvent)) finish('late');
   }
   function restart() {
     if (ended) return;
@@ -38,7 +70,18 @@ export function listen({ rule, level, clipEnd, caption, signal }) {
     try {
       active = new SR();
       Object.assign(active, { lang: 'en-US', interimResults: true, maxAlternatives: 5, continuous: false });
-      active.onspeechstart = markSpeech;
+      let listening = false;
+      function ready() {
+        if (listening) return;
+        listening = true;
+        if (readyAt === undefined) {
+          readyAt = performance.now();
+          deadlines();
+        }
+        onReady?.(windowStart());
+      }
+      active.onstart = active.onaudiostart = ready;
+      active.onspeechstart = () => { ready(); markSpeech(); };
       active.onresult = event => {
         markSpeech();
         if (ended) return;
@@ -63,8 +106,7 @@ export function listen({ rule, level, clipEnd, caption, signal }) {
     }
   }
   signal.addEventListener('abort', cancel, { once: true });
-  expire = setTimeout(() => finish('miss'), 6000);
-  if (isSpeed(level)) speedTimer = setTimeout(() => finish('late'), Math.max(0, clipEnd + SPEED_MS + SPEECH_LAG_MS + 1 - performance.now()));
+  deadlines();
   if (signal.aborted) cancel();
   else restart();
   return { result, restart };
