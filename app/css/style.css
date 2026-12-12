@@ -224,7 +224,7 @@ h1,h2,h3 { line-height: 1.02; font-weight: 900; letter-spacing: -1.1px; }
 #ranking li b:first-child { width:1.8em; font-family:var(--mono); color:var(--muted); }
 .personal { border:0; padding:0; }
 form { margin-top:22px; display:grid; gap:12px; justify-items:center; }
-.letter-boxes { width:211px; height:68px; border:0; background:repeating-linear-gradient(to right,#e6e6d9 0 62px, transparent 62px 70px); padding:0 0 0 15px; font:900 48px/1 var(--mono); letter-spacing:41px; }
+.letter-boxes { width:211px; height:68px; border:0; background:repeating-linear-gradient(to right,#e6e6d9 0 62px, transparent 62px 70px) 0 0/202px 100% no-repeat; padding:0 0 0 15px; font:900 48px/1 var(--mono); letter-spacing:41px; }
 #initial-error { color:#91361a; font-size:14px; }
 .drive-line { margin-bottom:16px; }
 .record-sheet { max-width:540px; text-align:center; padding:0; overflow:hidden; }

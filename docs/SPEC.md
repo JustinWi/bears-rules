@@ -152,6 +152,7 @@ Cloudflare Worker + D1. `worker/src/handler.js` exports `async function handle(r
 - Bears theme with original art only (inline SVG or CSS): a friendly cartoon bear mascot head; navy (#13294b-ish), orange (#f26a21-ish), bear brown, field green. No NFL or Madden names, logos, fonts or likeness; no team "C" logo.
 - Title on home: "Bears Rules" with the mascot; small subtitle "Walnut Acres 3rd Grade Bears".
 - Motion: checkmark pop, listening pulse, football fly, confetti. Under `prefers-reduced-motion: reduce`, replace motion with simple fades/static states.
+- Screens: home (levels, Play, Board, mic/tap toggle, football count), earn sheet, Learn checklist, round screen, level end, mini-game, high score, board, initials entry.
 - Back returns to the checklist from Learn rounds and summaries, opens the leave confirmation during a football game, and returns home elsewhere.
 - Accessible names on icon buttons (`aria-label`), visible focus rings, readable contrast.
 - The round exposes `data-state` on `<main>` (`playing`, `repeats`, `mic-wait`, `listening`, `tap`, `correct`, `miss`, `explain`, `done`). `?unlock=all` opens every rule and level while preserving progress. `?mode=tap` forces tap mode.
