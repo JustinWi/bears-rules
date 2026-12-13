@@ -346,9 +346,15 @@ export function startGame({ main, wallet, storage, refresh, audio, signal, onEnd
     });
     return { w,h,width,height,left,top,r,vertical,x,y,flags };
   }
+  // arcTo, not ctx.roundRect: roundRect needs Safari 16 and the iPads we support run iOS 15.
+  // The radius clamp matches how roundRect shrinks radii on a short box (the shot clock nears 0).
   function box(x,y,w,h,r,color) {
+    r = Math.max(0, Math.min(r, w/2, h/2));
     ctx.fillStyle = color;
-    ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath(); ctx.fill();
   }
   function ribbon(flag, width, color, dx = 0, dy = 0) {
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';

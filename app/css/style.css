@@ -204,6 +204,16 @@ h1,h2,h3 { line-height: 1.02; font-weight: 900; letter-spacing: -1.1px; }
 .explain-scroll:focus-visible { outline:4px solid #137bb2; outline-offset:-4px; }
 .explain-art { height:calc(100cqh - 56px); display:grid; place-items:center; }
 .explain-svg { display:block; width:min(100%, calc((100cqh - 56px) * 1.7778)); height:auto; aspect-ratio:320/180; border:2px solid var(--ink); border-radius:10px; }
+/* iOS 15 has no container query units (Safari 16+), so the rules above drop out. Rebuild them from
+   the viewport: the card is the viewport less main's side padding, at most 720px, less 4px border. */
+@supports not (height:1cqh) {
+  .explain-scroll { height:clamp(160px, min(calc(100dvh - var(--chrome)), calc((min(100vw - 48px, 720px) - 36px) * .5625 + 66px)), 520px); }
+  .explain-art { height:calc(100% - 56px); }
+  .explain-svg { width:auto; height:100%; max-width:100%; }
+  @media (max-width:600px) {
+    .explain-scroll { height:clamp(160px, min(calc(100dvh - var(--chrome)), calc((min(100vw - 28px, 720px) - 36px) * .5625 + 66px)), 520px); }
+  }
+}
 .scroll-cue { display:grid; place-items:center; width:40px; height:40px; margin:2px auto 14px; border-radius:50%; background:#ffd23f; border:2px solid var(--ink); animation:nudge-bob .7s ease-in-out infinite alternate; }
 .scroll-cue .icon { transform:rotate(90deg); stroke-width:3; }
 .read .scroll-cue { visibility:hidden; }
