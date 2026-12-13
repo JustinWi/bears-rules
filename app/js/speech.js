@@ -3,7 +3,19 @@ import { isSpeed, inTime, SPEED_MS, SPEECH_LAG_MS } from './levels.js';
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const hasSpeech = Boolean(SR);
+// Safari and every iOS browser use Apple's recognizer. After an <audio> clip, or once any session
+// is cut short, its later sessions can start and then never hear (WebKit bug 321436). So on Apple a
+// turn opens one recognizer from the kid's tap, lets a heard answer end on its own, and releases
+// the mic before the next clip plays.
+const agent = navigator.userAgent || '';
+export const appleSpeech = hasSpeech && /AppleWebKit/.test(agent) && !/Chrome\/|Android/.test(agent);
 const unavailable = new Set(['not-allowed', 'service-not-allowed', 'audio-capture', 'network']);
+const LISTEN_MS = 6000;
+const START_WAIT_MS = 20000; // Room to answer Safari's microphone prompt.
+const GRACE_MS = 1200;       // A heard answer ends by itself; stop it only after this.
+const STOP_WAIT_MS = 800;
+const DEAF_TURNS = 2;        // Apple sessions in a row that start but hear nothing.
+let deafTurns = 0;
 
 export function warmMic(signal) {
   return new Promise(resolve => {
@@ -30,8 +42,10 @@ export function warmMic(signal) {
 }
 
 // A manual restart replaces the recognizer without extending either deadline.
-export function listen({ rule, level, clipEnd, caption, signal, onReady }) {
-  let active, firstEvent, readyAt, startedFailures = 0, ended = false, expire, speedTimer, resolve;
+// Gentle mode (Apple) opens one recognizer per turn and resolves only after it has ended.
+export function listen({ rule, level, clipEnd, caption, signal, onReady, gentle = appleSpeech }) {
+  let active, firstEvent, readyAt, startedFailures = 0, opened = false, heard = false, closing = false, ended = false;
+  let expire, speedTimer, closeTimer, resolve;
   const result = new Promise(done => { resolve = done; });
 
   function detach() {
@@ -41,21 +55,44 @@ export function listen({ rule, level, clipEnd, caption, signal, onReady }) {
     active = null;
   }
 
-  function finish(value) {
+  function settle(value) {
     if (ended) return;
     ended = true;
     detach();
     clearTimeout(expire);
     clearTimeout(speedTimer);
+    clearTimeout(closeTimer);
     signal.removeEventListener('abort', cancel);
     resolve(value);
   }
-  function cancel() { finish('cancel'); }
+  function finish(value) {
+    if (ended || closing) return;
+    if (!gentle || !active || value === 'fallback') return settle(value);
+    closing = true;
+    clearTimeout(expire);
+    clearTimeout(speedTimer);
+    const session = active;
+    session.onstart = session.onaudiostart = session.onspeechstart = session.onresult = null;
+    session.onerror = session.onend = () => { active = null; settle(value); };
+    const cut = () => {
+      try { session.stop(); } catch { /* Already ended. */ }
+      closeTimer = setTimeout(() => settle(value), STOP_WAIT_MS);
+    };
+    if (firstEvent === undefined) cut();
+    else closeTimer = setTimeout(cut, GRACE_MS);
+  }
+  function cancel() { settle('cancel'); }
   const windowStart = () => Math.max(clipEnd, readyAt ?? clipEnd);
+  // A session that opened but never produced a transcript. Twice in a row means the mic is deaf.
+  function deaf() {
+    if (!gentle || heard || ++deafTurns < DEAF_TURNS) return false;
+    deafTurns = 0;
+    return true;
+  }
   function deadlines() {
     clearTimeout(expire);
     clearTimeout(speedTimer);
-    expire = setTimeout(() => finish('miss'), 6000);
+    expire = setTimeout(() => finish(deaf() ? 'fallback' : 'miss'), LISTEN_MS);
     if (isSpeed(level) && firstEvent === undefined) speedTimer = setTimeout(() => finish('late'),
       Math.max(0, windowStart() + SPEED_MS + SPEECH_LAG_MS + 1 - performance.now()));
   }
@@ -65,7 +102,7 @@ export function listen({ rule, level, clipEnd, caption, signal, onReady }) {
     if (!inTime(level, 'speech', windowStart(), firstEvent)) finish('late');
   }
   function restart() {
-    if (ended) return;
+    if (ended || closing || (gentle && opened)) return;
     detach();
     try {
       active = new SR();
@@ -83,8 +120,10 @@ export function listen({ rule, level, clipEnd, caption, signal, onReady }) {
       active.onstart = active.onaudiostart = ready;
       active.onspeechstart = () => { ready(); markSpeech(); };
       active.onresult = event => {
+        heard = true;
+        deafTurns = 0;
         markSpeech();
-        if (ended) return;
+        if (ended || closing) return;
         let finalMiss = false;
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const part = event.results[i];
@@ -96,8 +135,9 @@ export function listen({ rule, level, clipEnd, caption, signal, onReady }) {
         if (finalMiss) finish('miss');
       };
       active.onerror = event => finish(unavailable.has(event.error) ? 'fallback' : 'miss');
-      active.onend = () => finish('miss');
+      active.onend = () => { active = null; settle(deaf() ? 'fallback' : 'miss'); };
       active.start();
+      opened = true;
       startedFailures = 0;
     } catch {
       detach();
@@ -106,7 +146,8 @@ export function listen({ rule, level, clipEnd, caption, signal, onReady }) {
     }
   }
   signal.addEventListener('abort', cancel, { once: true });
-  deadlines();
+  if (gentle) expire = setTimeout(() => finish('fallback'), START_WAIT_MS);
+  else deadlines();
   if (signal.aborted) cancel();
   else restart();
   return { result, restart };

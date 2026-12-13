@@ -3,7 +3,7 @@ import { LEVELS, startLevel, answer, afterExplanation, isSpeed, inTime, shuffle,
 import { firstUnlearned, ruleUnlocked, levelDone, levelUnlocked, currentLevel } from './progress.js';
 import { createWallet } from './wallet.js';
 import { audioReady, play, stopAudio, primeAudio } from './audio.js';
-import { hasSpeech, listen, warmMic } from './speech.js';
+import { hasSpeech, appleSpeech, listen, warmMic } from './speech.js';
 import { startGame, confetti } from './game.js';
 import { cleanInitials } from './board-rules.js';
 import { fetchBoard, localBoard } from './board.js';
@@ -240,6 +240,32 @@ function bar(level, duration, clipEnd) {
   node.style.setProperty('--elapsed', Math.min(0, clipEnd - performance.now()) + 'ms');
   $('#turn').prepend(node);
 }
+// Apple's recognizer opens inside the kid's tap, after the clip has finished, so start() runs in
+// the gesture and each turn uses one mic session. iOS Chrome shows its mic banner once per tap.
+function talkTap(level, clipEnd, signal, useTap, open) {
+  if (signal.aborted) return { result: Promise.resolve('cancel') };
+  main.dataset.state = 'mic-tap';
+  $('#turn').innerHTML = `<button class="talk-btn">${icon('mic')}<span>Tap, then talk</span></button>
+    <div class="mic-actions"><button class="text-btn tap-instead">Use tap</button></div>`;
+  $('.tap-instead').onclick = useTap;
+  bar(level, TAP_SPEED_MS, clipEnd);
+  const talk = $('.talk-btn');
+  return new Promise(resolve => {
+    const limit = isSpeed(level) ? TAP_SPEED_MS : 15000;
+    const timer = setTimeout(() => done({ result: Promise.resolve(isSpeed(level) ? 'late' : 'miss') }),
+      Math.max(0, clipEnd + limit + 1 - performance.now()));
+    function done(mic) {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
+      talk.onclick = null;
+      talk.remove();
+      resolve(mic);
+    }
+    function cancel() { done({ result: Promise.resolve('cancel') }); }
+    signal.addEventListener('abort', cancel, { once:true });
+    talk.onclick = () => done(open());
+  });
+}
 
 async function attempt(state, rule, signal) {
   main.dataset.state = 'playing';
@@ -257,12 +283,12 @@ async function attempt(state, rule, signal) {
     status.innerHTML = `<i class="wait-ring"></i>${icon('mic')} Wait…`;
     $('#turn .timer-bar')?.remove();
   }
-  waitForMic();
-  $('#turn').innerHTML = '<div class="mic-actions"><button class="text-btn restart-mic">Restart mic</button><button class="text-btn tap-instead">Use tap</button></div>';
   const micSession = new AbortController();
   const stop = () => micSession.abort();
   signal.addEventListener('abort', stop, { once:true });
-  const mic = listen({ rule:rule.n, level:state.level, clipEnd, signal:micSession.signal,
+  let manual = false;
+  const useTap = () => { manual = true; stop(); };
+  const open = () => listen({ rule:rule.n, level:state.level, clipEnd, signal:micSession.signal,
     onReady: at => {
       main.dataset.state = 'listening';
       status.setAttribute('aria-label','Listening');
@@ -270,9 +296,17 @@ async function attempt(state, rule, signal) {
       bar(state.level, SPEED_MS, at);
     },
     caption: text => { if (!signal.aborted) $('#caption').textContent = text; } });
-  $('.restart-mic').onclick = () => { waitForMic(); mic.restart(); };
-  let manual = false;
-  $('.tap-instead').onclick = () => { manual = true; stop(); };
+  let mic;
+  if (appleSpeech) {
+    await delay(400, micSession.signal);
+    mic = await talkTap(state.level, clipEnd, micSession.signal, useTap, () => { waitForMic(); return open(); });
+  } else {
+    waitForMic();
+    $('#turn').innerHTML = '<div class="mic-actions"><button class="text-btn restart-mic">Restart mic</button><button class="text-btn tap-instead">Use tap</button></div>';
+    mic = open();
+    $('.restart-mic').onclick = () => { waitForMic(); mic.restart(); };
+    $('.tap-instead').onclick = useTap;
+  }
   const result = await mic.result;
   status.replaceChildren();
   status.removeAttribute('aria-label');
@@ -347,9 +381,12 @@ async function runLevel(level, chosen = 1) {
   if (mode() === 'mic') {
     roundLayout(state, RULES[state.order[0]-1], true);
     primeAudio();
-    const permitted = await warmMic(signal);
-    if (signal.aborted) return;
-    if (!permitted) micFailed = true;
+    // Apple opens the mic only from each turn's tap: a warm-up session would be cut short.
+    if (!appleSpeech) {
+      const permitted = await warmMic(signal);
+      if (signal.aborted) return;
+      if (!permitted) micFailed = true;
+    }
   }
   if (level === 'Learn') {
     const rule = RULES[chosen-1];

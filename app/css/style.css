@@ -180,6 +180,9 @@ h1,h2,h3 { line-height: 1.02; font-weight: 900; letter-spacing: -1.1px; }
 .sound-bars i { background:currentColor; width:4px; height:12px; border-radius:4px; animation:wave .55s ease-in-out infinite alternate; }
 .sound-bars i:nth-child(2) { height:25px; animation-delay:-.3s; }
 .sound-bars i:nth-child(3) { height:18px; animation-delay:-.15s; }
+.talk-btn { display:inline-flex; align-items:center; justify-content:center; gap:10px; width:min(100%,280px); margin-top:10px; padding:0 22px;
+  font-size:22px; font-weight:900; background:#fd995e; box-shadow:0 2px 0 #bbbeb0; }
+.talk-btn .icon { width:28px; height:28px; }
 .mic-actions { display:flex; font-size:14px; }
 .mic-actions button { min-height:44px; }
 .text-btn { border:0; background:transparent; text-decoration:underline; padding:0 12px; }
